@@ -27,7 +27,12 @@ export function advanceLedger(previous={},tracking=[],sourceAt){
       // Interpolate between two *estimated* route phases; never fabricate events through long gaps.
       for(const m of milestones(t.route)){
         if(old.x<m.x&&t.x>=m.x){const at=Math.round(old.time+(t._time-old.time)*(m.x-old.x)/(t.x-old.x));
+          const eventKey=m.station+'|'+m.kind;
+          const recorded={...s.recorded};
+          if(recorded[eventKey]!=null)continue;
           const ev={station:m.station,lowerAt:old.time,upperAt:t._time};
+          recorded[eventKey]=at;
+          s={...s,recorded,lastStationEvent:{kind:m.kind,station:m.station,at}};
           if(m.kind==='origin_departure_estimated'){if(s.origin!=null)continue;s={...s,origin:at};}
           add(s,m.kind,at,ev);
         }
