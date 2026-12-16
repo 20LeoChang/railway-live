@@ -23,11 +23,12 @@ const TTmedian=a=>{let b=[...a].sort((a,b)=>a-b),i=Math.floor(b.length/2);return
 function ttDay(ts,l){let local=ts+8*3600000,mid=Math.floor(local/86400000)*86400000;if(local-mid<4*3600000)mid-=86400000;let day=new Date(mid).getUTCDay(),manual=dayMode;if(manual==='holiday')day=0;else if(manual==='weekday')day=1;else if(manual==='sat')day=6;return {base:mid-8*3600000,tag:day===0?(l==='R'?'週日':'假日'):day===6?(l==='R'?'週六':'假日'):'平日',day:new Date(mid).toISOString().slice(0,10)};}
 function ttObserved(t){return t.observations.filter(o=>o.sec!==null&&Number.isFinite(o.ts)&&o.id!==t.destId).map(o=>({id:o.id,at:o.ts+1000*(o.sec+(t.route.dwell[o.id]||0))}));}
 function ttDiff(c,obs){let del=[];for(let o of obs){let i=c.g.ids.indexOf(o.id),v=i<0?null:c.times[i];if(v!=null)del.push((o.at-c.day.base-v*60000)/1000);}if(!del.length)return null;let med=TTmedian(del),spread=Math.max(...del)-Math.min(...del);return {n:del.length,med,spread,score:Math.abs(med)+spread*1.5+(obs.length-del.length)*100};}
-// Origin-based matching. No candidate can be locked using a downstream ETA alone.
+// Confirm a journey from an observed departure or its first usable multi-station snapshot.
 // A departure event is inferred from a continuous crossing of the model's origin;
 // neither a GPS reading nor an operator-assigned timetable trip ID is available.
 const MAX_ORIGIN_GAP_MS=90000, SEED_WINDOW_MS=45000,
   SEED_MARGIN_MS=60000, MAX_SEQUENCE_LATENESS_MS=30*60000;
+const FIRST_TRACK_MAX_OFFSET_SEC=60, FIRST_TRACK_MAX_SPREAD_SEC=75, FIRST_TRACK_MARGIN_SEC=60;
 const originSequences=new Map(),claimedSchedules=new Map(),originScheduleCache=new Map();
 let lastMatchSourceAt=0;
 function originKey(t,day){return [day.day,day.tag,t.line,t.direction,t.destId,t.route.ids[0]].join('|');}
@@ -94,8 +95,38 @@ function nextOriginCandidate(t,day,event){
  if(!best||best.err>SEED_WINDOW_MS||(second&&second.err-best.err<SEED_MARGIN_MS))return null;
  return {c:best.c,method:'origin_seed'};
 }
+function firstTrackingObservations(t){
+ // A single station countdown cannot establish that a later timetable slot is this train.
+ if(!Number.isFinite(t.x)||t.x<0||t.directionConflict)return [];
+ const observations=new Map();
+ for(const o of ttObserved(t)){
+  if(t.route.ids.includes(o.id))observations.set(o.id,o);
+ }
+ return [...observations.values()];
+}
+function firstTrackingCandidate(t,day,observations){
+ const candidates=[];
+ for(const c of originSchedule(t,day)){
+  const diff=ttDiff(c,observations);
+  if(!diff||diff.n<2||diff.spread>FIRST_TRACK_MAX_SPREAD_SEC)continue;
+  candidates.push({c,diff});
+ }
+ candidates.sort((a,b)=>a.diff.score-b.diff.score||a.c.id.localeCompare(b.c.id));
+ const [best,second]=candidates;
+ if(!best||Math.abs(best.diff.med)>FIRST_TRACK_MAX_OFFSET_SEC||
+    (second&&second.diff.score-best.diff.score<FIRST_TRACK_MARGIN_SEC))return null;
+ // Check claims after scoring so a previously claimed best match never promotes a weaker trip.
+ return claimedSchedules.has(best.c.id)?null:best.c;
+}
+function lockSchedule(t,st,day,c,method){
+ st.locked=c;
+ st.method=method;
+ claimedSchedules.set(c.id,{at:t._time,key:key(t)});
+ t.schedule={status:'locked',c,delta:ttDiff(c,ttObserved(t)),day,
+   matchVersion:ORIGIN_MATCH_VERSION,originDeparture:st.originDeparture,method};
+}
 function ttUpdate(list,retained=[],sourceAt){
- let active=new Set(list.map(key)),pending=[];
+ let active=new Set(list.map(key)),pending=[],firstTracking=[];
  // A globally missing observation interval breaks the sequence anchor, not the
  // identities of previously validated and still-active locked trains.
  if(lastMatchSourceAt&&sourceAt-lastMatchSourceAt>MAX_ORIGIN_GAP_MS)for(let seq of originSequences.values())seq.trusted=false;
@@ -109,13 +140,25 @@ function ttUpdate(list,retained=[],sourceAt){
   let lock=old?.matchVersion===ORIGIN_MATCH_VERSION?old.locked:null;
   let st={t,day:day.day,tag:day.tag,matchVersion:ORIGIN_MATCH_VERSION,locked:lock||null,
     originDeparture:old?.originDeparture||null,originAttempted:old?.originAttempted||false,
-    method:old?.method||null,extraCandidate:old?.extraCandidate||false};
+    method:old?.method||null,extraCandidate:old?.extraCandidate||false,
+    firstTrackingAttempted:old?.firstTrackingAttempted||false,
+    matchReason:old?.matchReason||null};
   ttState.set(k,st);
   if(st.locked){
     t.schedule={status:'locked',c:st.locked,delta:ttDiff(st.locked,ttObserved(t)),day,matchVersion:ORIGIN_MATCH_VERSION,originDeparture:st.originDeparture,method:st.method};
   }else{
-    t.schedule={status:'none',c:null,day,matchVersion:ORIGIN_MATCH_VERSION,extraCandidate:st.extraCandidate,reason:'等待始發站可確認配對'};
-    if(event){st.originDeparture=event;st.originAttempted=true;pending.push({t,st,day,event});}
+    t.schedule={status:'none',c:null,day,matchVersion:ORIGIN_MATCH_VERSION,extraCandidate:st.extraCandidate,reason:st.matchReason||(t.x<0?'尚未發車':'等待足夠的首次追蹤資料')};
+    if(event){
+     st.originDeparture=event;
+     st.originAttempted=true;
+     pending.push({t,st,day,event});
+    }else if(!st.firstTrackingAttempted&&!st.extraCandidate){
+     const observations=firstTrackingObservations(t);
+     if(observations.length>=2){
+      st.firstTrackingAttempted=true;
+      firstTracking.push({t,st,day,observations});
+     }
+    }
   }
  }
  pending.sort((a,b)=>a.event.at-b.event.at||key(a.t).localeCompare(key(b.t)));
@@ -128,18 +171,38 @@ function ttUpdate(list,retained=[],sourceAt){
  }
  for(let z of pending){
   let {t,st,day,event}=z,result=ambiguous.has(z)?null:nextOriginCandidate(t,day,event);
-  if(!result){loseSequence(event.key);t.schedule.reason='已觀測始發，但班次未能唯一確認';continue;}
+  if(!result){loseSequence(event.key);t.schedule.reason=st.matchReason='已觀測始發，但班次未能唯一確認';continue;}
   if(result.extraCandidate){
    st.extraCandidate=true;
    t.schedule.extraCandidate=true;
-   t.schedule.reason='早於下一個相容表定班次，保留原發車順序';
+   t.schedule.reason=st.matchReason='早於下一個相容表定班次，保留原發車順序';
    continue;
   }
-  let c=result.c;
-  st.locked=c;st.method=result.method;
-  claimedSchedules.set(c.id,{at:event.at,key:key(t)});
+  const c=result.c;
+  lockSchedule(t,st,day,c,result.method);
   originSequences.set(event.key,{scheduleId:c.id,actualAt:event.at,trusted:true});
-  t.schedule={status:'locked',c,delta:ttDiff(c,ttObserved(t)),day,matchVersion:ORIGIN_MATCH_VERSION,originDeparture:event,method:st.method};
+ }
+ // Compare all first snapshots before claiming. Two trains proposing the same
+ // timetable row are ambiguous, regardless of iteration order.
+ const proposed=new Map();
+ for(const attempt of firstTracking){
+  const {t,st,day,observations}=attempt;
+  const c=firstTrackingCandidate(t,day,observations);
+  if(!c){
+   t.schedule.reason=st.matchReason='首次追蹤與班表未能唯一配對';
+   continue;
+  }
+  const claims=proposed.get(c.id)||[];
+  claims.push({...attempt,c});
+  proposed.set(c.id,claims);
+ }
+ for(const claims of proposed.values()){
+  if(claims.length===1){
+   const {t,st,day,c}=claims[0];
+   lockSchedule(t,st,day,c,'first_tracking');
+  }else{
+   for(const {t,st} of claims)t.schedule.reason=st.matchReason='首次追蹤有多列車對應同一表定班次';
+  }
  }
  // Legacy unverified locks must not survive even if an old train is being retained.
  for(let t of retained){
@@ -157,7 +220,7 @@ function ttUpdate(list,retained=[],sourceAt){
  for(let [k] of claimedSchedules)if(k.slice(0,10)<oldest)claimedSchedules.delete(k);
  for(let [k] of originScheduleCache)if(k.slice(0,10)<oldest)originScheduleCache.delete(k);
  let locked=list.filter(t=>t.schedule?.status==='locked').length;
- summary='始發站配對 '+locked+'／'+list.length+' 列｜未確認 '+(list.length-locked)+' 列｜TDX '+TT.sourceUpdateTime.slice(0,10)+' v'+TT.version;
+ summary='班次已確認 '+locked+'／'+list.length+' 列｜未確認 '+(list.length-locked)+' 列｜TDX '+TT.sourceUpdateTime.slice(0,10)+' v'+TT.version;
 }
 
 function validUntil(t){let s=t.schedule;let end=t._time+Math.max(0,t.route.arr.at(-1)-t.x)*1000+120000;if(s?.status==='locked'){let last=s.c.times.findLast(v=>v!=null);if(last!=null)end=Math.max(end,s.c.day.base+last*60000+(s.delta?.med||0)*1000+120000);return Math.min(t._time+7200000,end);}return t._time+180000;}
