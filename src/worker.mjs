@@ -11,6 +11,38 @@ function validPollRuntime(saved,snap){
     lastAttempt:Number(state.lastAttempt)||snap?.fetchedAt||0,
     retryAfter:Number(state.retryAfter)||0};
 }
+// Public passenger-information page; parse only displayed train slots and source timestamp.
+function parseBRPage(html) {
+    const stampText = /id=["']lblData["'][^>]*>([^<]+)/i.exec(html)?.[1];
+    const m = /(\d{4})\/(\d{1,2})\/(\d{1,2})\s*(上午|下午)\s*(\d{1,2}):(\d{2}):(\d{2})/.exec(stampText || '');
+    if (!m) throw Error('文湖線網頁缺少更新時間');
+    const hh = (+m[5] % 12) + (m[4] === '下午' ? 12 : 0);
+    const sourceAt = Date.UTC(+m[1], +m[2] - 1, +m[3], hh - 8, +m[6], +m[7]);
+    const slots = [...html.matchAll(/id=["']Ypointbox(\d+)["']/gi)];
+    if (slots.length < 47) throw Error('文湖線網頁區段格式變更');
+    const station = n => 'BR' + String(n).padStart(2,'0');
+    const data = [], seen = new Set();
+    for (let i=0;i<slots.length;i++) {
+        const slot = +slots[i][1];
+        if (slot<1 || slot>47) continue;
+        const section = html.slice(slots[i].index,slots[i+1]?.index ?? html.length);
+        for (const a of section.matchAll(/data-cartweight=["']BR-(up|down)-(\d+\/\d+)["']/gi)) {
+            // Hidden template entries are not live trains.
+            const tag = section.slice(section.lastIndexOf('<',a.index),section.indexOf('>',a.index)+1);
+            if (!/\btrain__item\b/.test(tag) || !/\bshow\b/.test(tag)) continue;
+            const direction = a[1].toLowerCase()==='up'?'UP':'DOWN';
+            const consist = a[2], key = consist.split('/').map(Number).sort((x,y)=>x-y).join('/');
+            if(seen.has(key))continue;
+            seen.add(key);
+            const high=24-Math.floor((slot-1)/2);
+            const from=station(slot%2?high:direction==='UP'?high-1:high);
+            const to=slot%2?null:station(direction==='UP'?high:high-1);
+            data.push({consist,direction,slot,from,to});
+        }
+    }
+    return {data,sourceAt};
+}
+
 export class MetroTracker extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);this.ctx=ctx;this.env=env;this.sql=ctx.storage.sql;
@@ -93,7 +125,24 @@ export class MetroTracker extends DurableObject {
       ['eta','https://trainstatus.ntmetro.com.tw/roadmap/circular_time.php',x=>Array.isArray(x)&&x.every(t=>typeof t.SID==='string'&&[1,2].includes(+t.PDir)&&t.seconds!=null)],
       ['feed','https://ntmetro-live-api.maichouyu.workers.dev/',x=>Array.isArray(x?.trains)]
     ];
-    await Promise.all(sources.map(async([key,url,validate])=>{
+    const brTask = async () => {
+      const key = 'br';
+      if(n.retryAfter?.[key]>Date.now())return;
+      const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),7500);
+      try {
+        const r=await fetch('https://web.metro.taipei/pages2026/WebCorner/BR',{signal:ac.signal,headers:{Accept:'text/html'},cache:'no-store'});
+        if(!r.ok)throw Error('HTTP '+r.status);
+        const parsed=parseBRPage(await r.text());
+        if(!Number.isFinite(parsed.sourceAt))throw Error('無效更新時間');
+        if(!n.official.br || parsed.sourceAt>=n.official.br.sourceAt)
+          n.official.br={...parsed,at:Date.now()};
+        delete n.errors[key]; if(n.retryAfter)delete n.retryAfter[key];
+      }catch(e){
+        n.errors[key]=String(e.message||e);
+        if(/HTTP (429|503)/.test(n.errors[key]))(n.retryAfter??={})[key]=Date.now()+60000;
+      }finally{clearTimeout(timer);}
+    };
+    await Promise.all([brTask(),...sources.map(async([key,url,validate])=>{
       try{
         if(n.retryAfter?.[key]>Date.now())return;
         const result=await get(url,validate);
@@ -104,7 +153,7 @@ export class MetroTracker extends DurableObject {
         n.errors[key]=String(e.message||e);
         if(/HTTP (429|503)/.test(n.errors[key]))(n.retryAfter??={})[key]=Date.now()+60000;
       }
-    }));
+    })]);
     await this.ctx.storage.put('north-v20-snapshot',n);
     return n;
   }
