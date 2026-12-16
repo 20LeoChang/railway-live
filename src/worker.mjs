@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {createEngine,stamp,ORIGIN_MATCH_VERSION} from './engine.mjs';
 import {advanceLedger} from './journal.mjs';
+import {parseCorner,CORNER_ROUTES} from './corner.mjs';
 const UPSTREAM_URL='https://unprocessed-trtc-api.maichouyu.workers.dev/';
 const ACTIVE_MS=15000,SLEEP_MS=600000,EMPTY_LIMIT=3;
 const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store'}});
@@ -11,38 +12,6 @@ function validPollRuntime(saved,snap){
     lastAttempt:Number(state.lastAttempt)||snap?.fetchedAt||0,
     retryAfter:Number(state.retryAfter)||0};
 }
-// Public passenger-information page; parse only displayed train slots and source timestamp.
-function parseBRPage(html) {
-    const stampText = /id=["']lblData["'][^>]*>([^<]+)/i.exec(html)?.[1];
-    const m = /(\d{4})\/(\d{1,2})\/(\d{1,2})\s*(上午|下午)\s*(\d{1,2}):(\d{2}):(\d{2})/.exec(stampText || '');
-    if (!m) throw Error('文湖線網頁缺少更新時間');
-    const hh = (+m[5] % 12) + (m[4] === '下午' ? 12 : 0);
-    const sourceAt = Date.UTC(+m[1], +m[2] - 1, +m[3], hh - 8, +m[6], +m[7]);
-    const slots = [...html.matchAll(/id=["']Ypointbox(\d+)["']/gi)];
-    if (slots.length < 47) throw Error('文湖線網頁區段格式變更');
-    const station = n => 'BR' + String(n).padStart(2,'0');
-    const data = [], seen = new Set();
-    for (let i=0;i<slots.length;i++) {
-        const slot = +slots[i][1];
-        if (slot<1 || slot>47) continue;
-        const section = html.slice(slots[i].index,slots[i+1]?.index ?? html.length);
-        for (const a of section.matchAll(/data-cartweight=["']BR-(up|down)-(\d+\/\d+)["']/gi)) {
-            // Hidden template entries are not live trains.
-            const tag = section.slice(section.lastIndexOf('<',a.index),section.indexOf('>',a.index)+1);
-            if (!/\btrain__item\b/.test(tag) || !/\bshow\b/.test(tag)) continue;
-            const direction = a[1].toLowerCase()==='up'?'UP':'DOWN';
-            const consist = a[2], key = consist.split('/').map(Number).sort((x,y)=>x-y).join('/');
-            if(seen.has(key))continue;
-            seen.add(key);
-            const high=24-Math.floor((slot-1)/2);
-            const from=station(slot%2?high:direction==='UP'?high-1:high);
-            const to=slot%2?null:station(direction==='UP'?high:high-1);
-            data.push({consist,direction,slot,from,to});
-        }
-    }
-    return {data,sourceAt};
-}
-
 export class MetroTracker extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);this.ctx=ctx;this.env=env;this.sql=ctx.storage.sql;
@@ -55,6 +24,7 @@ export class MetroTracker extends DurableObject {
     let runtime=this.sql.exec('SELECT body FROM poll_runtime WHERE id=1').toArray()[0];
     this.poll=validPollRuntime(runtime?JSON.parse(runtime.body):null,this.snap);
     this.engine=createEngine(this.snap?.engine,env.SERVICE_DAY||'auto');this.inflight=null;this.error=null;
+    this.cornerPages=this.snap?.cornerPages||{};this.cornerAttempts={};this.cornerInflight={};this.cornerErrors={};this.cornerCursor={};
   }
   get interval(){return this.poll.mode==='sleep'?SLEEP_MS:ACTIVE_MS;}
   nextDue(){return Math.max(this.poll.lastAttempt+this.interval,this.poll.retryAfter);}
@@ -94,10 +64,46 @@ export class MetroTracker extends DurableObject {
       return {...t,journeyId:journey.tripId,lastStationEvent:journey.lastStationEvent??null};
     });
     return json({raw,tracking,summary:engine.summary,sourceAt,fetchedAt,
+      fusionVersion:22,cornerHealth:Object.fromEntries(CORNER_ROUTES.map(r=>[r,{sourceAt:this.cornerPages[r]?.sourceAt??null,error:this.cornerErrors[r]??null,selected:this.cornerPages[r]?.selected??null}])),
       pollIntervalMs:this.interval,updateMode:'adaptive-alarm',pollState:this.poll.mode,
       nextPollAt:this.nextDue(),lastCheckedAt:this.poll.lastAttempt,noActiveTrains,
       ageSeconds:Number.isFinite(sourceAt)?Math.max(0,(Date.now()-sourceAt)/1000):null,
       stale:noActiveTrains||!Number.isFinite(sourceAt)||Date.now()-sourceAt>45000,error:this.error});
+  }
+  // Single request per route per 15s; station selection replaces, rather than adds,
+  // a route request. Only known route/station combinations are requested.
+  async cornerFetch(route){
+    if(this.cornerInflight[route])return this.cornerInflight[route];
+    const now=Date.now();
+    if(now<(this.cornerAttempts[route]||0))return this.cornerPages[route];
+    this.cornerAttempts[route]=now+ACTIVE_MS;
+    this.cornerInflight[route]=(async()=>{
+      const prev=this.cornerPages[route];
+      const stations=prev?.stations||[];
+      const targets=[...new Set((prev?.data||[]).map(t=>t.to).filter(id=>stations.includes(id)))];
+      const choices=targets.length?targets:stations;
+      const index=this.cornerCursor[route]||0;
+      // Every fourth poll is the overview; other polls sample downstream stations.
+      const selected=index%4===0?null:choices[Math.floor(index-index/4)%choices.length]||null;
+      this.cornerCursor[route]=index+1;
+      const url='https://web.metro.taipei/pages2026/WebCorner/'+route+(selected?'/'+selected:'');
+      const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),6500);
+      try{
+        const r=await fetch(url,{signal:ac.signal,headers:{Accept:'text/html'},cache:'no-store'});
+        if(!r.ok)throw Error('HTTP '+r.status);
+        const parsed=parseCorner(await r.text(),route);
+        if(parsed.sourceAt> Date.now()+5000 || Date.now()-parsed.sourceAt>120000)throw Error('WebCorner 更新時間過期');
+        if(!prev || parsed.sourceAt>=prev.sourceAt)this.cornerPages[route]={...parsed,at:Date.now()};
+        delete this.cornerErrors[route];
+      }catch(e){
+        this.cornerErrors[route]=String(e.message||e);
+        if(/HTTP (429|503)/.test(this.cornerErrors[route]))this.cornerAttempts[route]=Date.now()+60000;
+        else if(!selected&&route==='O1')this.cornerAttempts[route]=Date.now()+300000;
+        else if(selected)this.cornerCursor[route]=Math.ceil((index+1)/4)*4;
+      }finally{clearTimeout(timer);}
+      return this.cornerPages[route];
+    })().finally(()=>{delete this.cornerInflight[route];});
+    return this.cornerInflight[route];
   }
   // Independent 15-second demand-driven north cache, shared by all visitors.
   async northSnapshot(){
@@ -125,22 +131,11 @@ export class MetroTracker extends DurableObject {
       ['eta','https://trainstatus.ntmetro.com.tw/roadmap/circular_time.php',x=>Array.isArray(x)&&x.every(t=>typeof t.SID==='string'&&[1,2].includes(+t.PDir)&&t.seconds!=null)],
       ['feed','https://ntmetro-live-api.maichouyu.workers.dev/',x=>Array.isArray(x?.trains)]
     ];
-    const brTask = async () => {
-      const key = 'br';
-      if(n.retryAfter?.[key]>Date.now())return;
-      const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),7500);
-      try {
-        const r=await fetch('https://web.metro.taipei/pages2026/WebCorner/BR',{signal:ac.signal,headers:{Accept:'text/html'},cache:'no-store'});
-        if(!r.ok)throw Error('HTTP '+r.status);
-        const parsed=parseBRPage(await r.text());
-        if(!Number.isFinite(parsed.sourceAt))throw Error('無效更新時間');
-        if(!n.official.br || parsed.sourceAt>=n.official.br.sourceAt)
-          n.official.br={...parsed,at:Date.now()};
-        delete n.errors[key]; if(n.retryAfter)delete n.retryAfter[key];
-      }catch(e){
-        n.errors[key]=String(e.message||e);
-        if(/HTTP (429|503)/.test(n.errors[key]))(n.retryAfter??={})[key]=Date.now()+60000;
-      }finally{clearTimeout(timer);}
+    const brTask=async()=>{
+      const page=await this.cornerFetch('BR');
+      if(page)n.official.br=page;
+      if(this.cornerErrors.BR)n.errors.br=this.cornerErrors.BR;
+      else delete n.errors.br;
     };
     await Promise.all([brTask(),...sources.map(async([key,url,validate])=>{
       try{
@@ -174,6 +169,7 @@ export class MetroTracker extends DurableObject {
     this.poll.lastAttempt=Date.now();
     let ac=new AbortController(),timer=setTimeout(()=>ac.abort(),8000),committed=false;
     try{
+      const cornerWork=this.poll.mode==='active'?Promise.all(CORNER_ROUTES.map(route=>this.cornerFetch(route))):Promise.resolve();
       let r=await fetch(UPSTREAM_URL,{signal:ac.signal,headers:{Accept:'application/json'},cache:'no-store'});
       if(!r.ok){
         if(r.status===429||r.status===503){const h=r.headers.get('Retry-After');const secs=h==null?NaN:Number(h);const at=Number.isFinite(secs)?Date.now()+secs*1000:Date.parse(h||'');this.poll.retryAfter=Math.max(Date.now()+60000,Number.isFinite(at)?at:0);}
@@ -206,8 +202,9 @@ export class MetroTracker extends DurableObject {
       if(this.snap?.noActiveTrains&&Number.isFinite(this.snap.sourceAt)&&sourceAt<=this.snap.sourceAt)throw Error('尚未收到較新的有效列車資料');
       this.poll.mode='active';this.poll.emptyCount=0;this.poll.retryAfter=0;
       if(this.snap&&sourceAt<=this.snap.sourceAt){this.error=null;return;}
-      let engine=this.engine.update(raw,sourceAt),ledger=advanceLedger(this.snap?.ledger||{},engine.tracking,sourceAt);
-      let next={raw,engine,sourceAt,fetchedAt:Date.now(),ledger:ledger.active,noActiveTrains:false,prunedDay:Math.floor((sourceAt+8*3600000)/86400000)};
+      await cornerWork;
+      let engine=this.engine.update(raw,sourceAt,this.cornerPages),ledger=advanceLedger(this.snap?.ledger||{},engine.tracking,sourceAt);
+      let next={raw,engine,sourceAt,fetchedAt:Date.now(),cornerPages:this.cornerPages,ledger:ledger.active,noActiveTrains:false,prunedDay:Math.floor((sourceAt+8*3600000)/86400000)};
       this.saveSnapshot(next,ledger.events);committed=true;this.error=null;
     }catch(e){
       // Errors interrupt the run of consecutive empty confirmations, never start sleep.
