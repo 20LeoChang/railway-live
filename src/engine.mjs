@@ -1,6 +1,7 @@
 import { D0, TT } from './data.mjs';
+import {cornerUnique,consistKey} from './corner.mjs';
 export const stamp=s=>Date.parse(String(s).replace(' ','T')+'+08:00');
-export const ORIGIN_MATCH_VERSION=2;
+export const ORIGIN_MATCH_VERSION=3;
 export function createEngine(saved=null,dayMode='auto'){
 const D=structuredClone(D0);let history=new Map(),rawCount=0,summary='';
 const norm=s=>String(s||'').replace(/臺/g,'台').replace(/捷運|站|\s/g,'');
@@ -15,7 +16,193 @@ for(const r of D.patterns)r.arr=arrivalOffsets(r);
 function routeCandidates(l,dest,obs){return D.patterns.filter(r=>r.line===l&&r.dest===dest&&obs.every(o=>r.ids.includes(o.id)))}
 // axis is scheduled seconds from route origin. For station A, arrival and departure are separate.
 function phase(r,x){let ids=r.ids,a=r.arr;if(x<a[0])return {station:ids[0],state:'起站等待／倒數超出路線',x,fit:true};for(let j=0;j<ids.length-1;j++){let st=ids[j],end=ids[j+1],run=r.times[st+'>'+end],dep=a[j+1]-run;if(x<dep)return {station:st,next:end,state:'推估停站',x,fit:true,eta:a[j+1]-x};if(x<a[j+1])return {a:st,b:end,remaining:a[j+1]-x,run,state:'模型行駛',x,eta:a[j+1]-x}}return {station:ids.at(-1),state:'終點／等待新資料',x,fit:true}}
-function parseRaw(j){if(!Array.isArray(j.getTrackInfo)||!Array.isArray(j.getCarWeightByInfoEx))throw Error('原始 API 格式不符');const cw=new Map(j.getCarWeightByInfoEx.map(c=>[c.TrainNumber,c])),groups=new Map();rawCount=j.getTrackInfo.length;for(const o of j.getTrackInfo){let l=lineOf(o.TrainNumber);if(!l)continue;let id=idOf(l,o.StationName),dest=idOf(l,o.DestinationName),ts=stamp(o.NowDateTime),sec=seconds(o.CountDown);let v={id,dest,ts,sec,raw:o};if(!groups.has(o.TrainNumber))groups.set(o.TrainNumber,[]);groups.get(o.TrainNumber).push(v)}let out=[],missing=[];for(const [no,all] of groups){let l=lineOf(no),c=cw.get(no),latest=Math.max(...all.map(o=>o.ts).filter(Number.isFinite)),obs=all.filter(o=>o.ts===latest&&o.id&&o.dest&&(o.sec!==null||o.raw.CountDown==='列車進站'));let destinations=[...new Set(obs.map(o=>o.dest))];if(destinations.length!==1){missing.push({no,car:c,reason:'目標站或目的地不一致／未識別'});continue}let dest=destinations[0],routes=routeCandidates(l,dest,obs);if(!routes.length){missing.push({no,car:c,reason:'無相容運行路線'});continue}let old=history.get(l+':'+no),carTime=c?stamp(c.utime):NaN;let ranked=[];for(const r of routes){let enter=obs.filter(o=>o.sec===null).sort((a,b)=>r.ids.indexOf(a.id)-r.ids.indexOf(b.id));let numeric=obs.filter(o=>o.sec!==null).sort((a,b)=>a.sec-b.sec);let anchor=enter[0]||numeric[0];if(!anchor)continue;let i=r.ids.indexOf(anchor.id);let x=r.arr[i]-(anchor.sec??4),p=phase(r,x);let errors=numeric.map(o=>r.arr[r.ids.indexOf(o.id)]-o.sec-x);let spread=errors.length?Math.max(...errors.map(Math.abs)):0;let score=spread+(x<0?Math.min(1000,-x):0)+(r.name.includes('補充')?5:0);let carId=c?.StationID;let ci=r.ids.indexOf(carId);if(c&&c.CID===(r.direction==='UP'?'2':'1')&&ci>=0&&latest-carTime<300000){let carX=r.arr[ci];if(x<carX-45)score+=Math.min(180,carX-x)*.5;}else if(c&&c.CID===(r.direction==='UP'?'2':'1')&&ci<0)score+=20; if(old&&old.route.name===r.name&&old.direction===r.direction&&old.destId===dest)score-=3; ranked.push({r,anchor,x,p,spread,score,enter,numeric})}ranked.sort((a,b)=>a.score-b.score);let q=ranked[0];if(!q){missing.push({no,car:c,reason:'沒有可用倒數'});continue}let alt=ranked[1],ambig=!!(alt&&Math.abs(alt.score-q.score)<10&&JSON.stringify([alt.p.station,alt.p.a,alt.p.b])!==JSON.stringify([q.p.station,q.p.a,q.p.b]));if(ambig){missing.push({no,car:c,reason:'分支／始發路線不明，可能區間不同'});continue}let route=q.r,dir=route.direction;let directionConflict=!!(c&&c.CID!==(dir==='UP'?'2':'1'));let t={line:l,trainNo:no,consist:c?.CN1||'—',carType:typeOf(c?.CN1),stationId:q.p.station||q.p.a,stationName:nameOf(q.p.station||q.p.a),direction:dir,destination:nameOf(dest),destId:dest,_time:latest,exactSource:'TrackInfo 原始',route,x:q.x,anchor:q.anchor,observations:obs,spread:q.spread,routeAmbiguous:ranked.length>1,enter:q.enter.length>0,directionConflict,carStation:c?.StationID,carTime,loads:c?[1,2,3,4,5,6].map(i=>+c['Cart'+i+'L']):null};out.push(t)}for(const [no,c] of cw)if(!groups.has(no))missing.push({no,car:c,reason:'本輪沒有具名 TrackInfo'});return {out,missing}}
+function parseRaw(j){if(!Array.isArray(j.getTrackInfo)||!Array.isArray(j.getCarWeightByInfoEx))throw Error('原始 API 格式不符');const cw=new Map(j.getCarWeightByInfoEx.map(c=>[c.TrainNumber,c])),groups=new Map();rawCount=j.getTrackInfo.length;for(const o of j.getTrackInfo){let l=lineOf(o.TrainNumber);if(!l)continue;let id=idOf(l,o.StationName),dest=idOf(l,o.DestinationName),ts=stamp(o.NowDateTime),sec=seconds(o.CountDown);let v={id,dest,ts,sec,raw:o};if(!groups.has(o.TrainNumber))groups.set(o.TrainNumber,[]);groups.get(o.TrainNumber).push(v)}let out=[],missing=[];for(const [no,all] of groups){let l=lineOf(no),c=cw.get(no),latest=Math.max(...all.map(o=>o.ts).filter(Number.isFinite)),obs=all.filter(o=>o.ts===latest&&o.id&&o.dest&&(o.sec!==null||o.raw.CountDown==='列車進站'));let destinations=[...new Set(obs.map(o=>o.dest))];if(destinations.length!==1){missing.push({no,car:c,reason:'目標站或目的地不一致／未識別'});continue}let dest=destinations[0],routes=routeCandidates(l,dest,obs);if(!routes.length){missing.push({no,car:c,reason:'無相容運行路線'});continue}let old=history.get(l+':'+no),carTime=c?stamp(c.utime):NaN;let ranked=[];for(const r of routes){let enter=obs.filter(o=>o.sec===null).sort((a,b)=>r.ids.indexOf(a.id)-r.ids.indexOf(b.id));let numeric=obs.filter(o=>o.sec!==null).sort((a,b)=>a.sec-b.sec);let anchor=enter[0]||numeric[0];if(!anchor)continue;let i=r.ids.indexOf(anchor.id);let x=r.arr[i]-(anchor.sec??4),p=phase(r,x);let errors=numeric.map(o=>r.arr[r.ids.indexOf(o.id)]-o.sec-x);let spread=errors.length?Math.max(...errors.map(Math.abs)):0;let score=spread+(x<0?Math.min(1000,-x):0)+(r.name.includes('補充')?5:0);let carId=c?.StationID;let ci=r.ids.indexOf(carId);if(c&&c.CID===(r.direction==='UP'?'2':'1')&&ci>=0&&Math.abs(latest-carTime)<=120000){let carX=r.arr[ci];if(x<carX-45)score+=Math.min(180,carX-x)*.5;}else if(c&&Math.abs(latest-carTime)<=120000&&c.CID===(r.direction==='UP'?'2':'1')&&ci<0)score+=20; if(old&&old.route.name===r.name&&old.direction===r.direction&&old.destId===dest)score-=3; ranked.push({r,anchor,x,p,spread,score,enter,numeric})}ranked.sort((a,b)=>a.score-b.score);let q=ranked[0];if(!q){missing.push({no,car:c,reason:'沒有可用倒數'});continue}let alt=ranked[1],ambig=!!(alt&&Math.abs(alt.score-q.score)<10&&JSON.stringify([alt.p.station,alt.p.a,alt.p.b])!==JSON.stringify([q.p.station,q.p.a,q.p.b]));if(ambig){missing.push({no,car:c,reason:'分支／始發路線不明，可能區間不同'});continue}let route=q.r,dir=route.direction;let directionConflict=!!(c&&Math.abs(latest-carTime)<=45000&&c.CID!==(dir==='UP'?'2':'1'));let t={line:l,trainNo:no,consist:c?.CN1||'—',carType:typeOf(c?.CN1),stationId:q.p.station||q.p.a,stationName:nameOf(q.p.station||q.p.a),direction:dir,destination:nameOf(dest),destId:dest,_time:latest,exactSource:'TrackInfo 原始',route,x:q.x,anchor:q.anchor,observations:obs,spread:q.spread,routeAmbiguous:ranked.length>1,enter:q.enter.length>0,directionConflict,carStation:c?.StationID,carTime,loads:c?[1,2,3,4,5,6].map(i=>+c['Cart'+i+'L']):null};out.push(t)}for(const [no,c] of cw)if(!groups.has(no))missing.push({no,car:c,reason:'本輪沒有具名 TrackInfo'});return {out,missing}}
+// Link physical consist to a train number only through a unique, recent car report.
+// A minute-level arrival is an interval, never substituted for a seconds countdown.
+const originWait=new Map(saved?.originWait||[]), originReservations=new Map(saved?.originReservations||[]);
+function fuseCorner(raw, parsed, sourceAt, pages){
+ const corners=cornerUnique(pages,sourceAt).filter(c=>c.line!=='BR');
+ const cars=raw.getCarWeightByInfoEx.filter(c=>lineOf(c.TrainNumber)&&consistKey(c.CN1)&&
+    sourceAt-stamp(c.utime)<=120000&&stamp(c.utime)<=sourceAt+15000);
+ const current=new Map(parsed.out.map(t=>[key(t),t]));
+ const reports=[];
+ for(const c of corners){
+  const links=cars.filter(a=>lineOf(a.TrainNumber)===c.line&&consistKey(a.CN1)===c.key&&String(a.CID)===(c.direction==='UP'?'2':'1'));
+  if(links.length!==1)continue;
+  const car=links[0],no=String(car.TrainNumber),k=c.line+':'+no;
+  if(cars.filter(a=>String(a.TrainNumber)===no).length!==1)continue;
+  const dest=idOf(c.line,c.destination);
+  if(!dest)continue;
+  const delta=(sourceAt-c.sourceAt)/1000;
+  const choices=[];
+  for(const r of D.patterns.filter(r=>r.line===c.line&&r.direction===c.direction&&r.dest===dest)){
+   if(!c.from){
+    const existing=current.get(k),ei=r.ids.indexOf(c.eta?.station);
+    if(!existing||existing.route.name!==r.name||ei<0||!Number.isFinite(c.eta?.minAt))continue;
+    const x=existing.x+(sourceAt-existing._time)/1000;
+    const predicted=sourceAt+(r.arr[ei]-x)*1000;
+    if(predicted>=c.eta.minAt&&predicted<=c.eta.maxAt)choices.push({r,lo:x-10,hi:x+10});
+    continue;
+   }
+   const i=r.ids.indexOf(c.from);
+   if(i<0||(c.to&&r.ids[i+1]!==c.to))continue;
+   let lo,hi;
+   if(c.to){lo=r.arr[i+1]-r.times[c.from+'>'+c.to];hi=r.arr[i+1]-.001;}
+   else {lo=i===0?-120:r.arr[i];hi=i===r.ids.length-1?r.arr[i]:r.arr[i]+(i===0?0:(r.dwell[c.from]||0))-.001;}
+   // Transport the observation interval to the raw snapshot time with tolerance.
+   lo+=Math.min(0,delta)-10;hi+=Math.max(0,delta)+10;
+   if(c.eta&&Number.isFinite(c.eta.minAt)){
+    const ei=r.ids.indexOf(c.eta.station);
+    if(ei>=i){
+     const a=r.arr[ei]-(c.eta.maxAt-sourceAt)/1000,b=r.arr[ei]-(c.eta.minAt-sourceAt)/1000;
+     if(Math.max(a,lo)<=Math.min(b,hi)){lo=Math.max(a,lo);hi=Math.min(b,hi);}
+     else continue;
+    }
+   }
+   choices.push({r,lo,hi});
+  }
+  if(choices.length)reports.push({c,car,no,k,dest,choices});
+ }
+ // Match anonymous rows only when exactly one observed physical train and one
+ // route-compatible interval can explain that station countdown.
+ const additions=new Map();
+ for(const o of raw.getTrackInfo){
+  if(o.TrainNumber)continue;
+  const sec=seconds(o.CountDown),ts=stamp(o.NowDateTime);
+  if(sec===null||Math.abs(ts-sourceAt)>15000)continue;
+  if(raw.getTrackInfo.some(a=>a.TrainNumber&&norm(a.StationName)===norm(o.StationName)&&
+      norm(a.DestinationName)===norm(o.DestinationName)&&seconds(a.CountDown)!==null&&
+      Math.abs(stamp(a.NowDateTime)+seconds(a.CountDown)*1000-ts-sec*1000)<=10000))continue;
+  const options=[];
+  for(const z of reports){
+   if(!z.c.from)continue;
+   const id=idOf(z.c.line,o.StationName);
+   if(!id||idOf(z.c.line,o.DestinationName)!==z.dest)continue;
+   if(z.c.eta?.station===id&&Number.isFinite(z.c.eta.minAt)&&
+      (ts+sec*1000<z.c.eta.minAt||ts+sec*1000>z.c.eta.maxAt))continue;
+   const fits=z.choices.filter(({r,lo,hi})=>{
+    const i=r.ids.indexOf(id),from=r.ids.indexOf(z.c.from);
+    if(i<from||i<0)return false;
+    const x=r.arr[i]-sec+(sourceAt-ts)/1000;
+    return x>=lo-8&&x<=hi+8;
+   });
+   if(fits.length)options.push({z,id,ts,sec,raw:o,dest:z.dest});
+  }
+  if(options.length!==1)continue;
+  const v=options[0],known=current.get(v.z.k);
+  // A named observation at this station/destination is not a second train.
+  if(known?.observations.some(a=>a.id===v.id))continue;
+  const arr=additions.get(v.z.k)||[];
+  arr.push({id:v.id,ts:v.ts,sec:v.sec,raw:v.raw,dest:v.dest,anonymous:true});
+  additions.set(v.z.k,arr);
+ }
+ for(const z of reports){
+  const {c,car,no,k,dest,choices}=z;
+  const existing=current.get(k),old=history.get(k);
+  if(existing&&(existing.destId!==dest||existing.direction!==c.direction))continue;
+  const observations=[...(existing?.observations||[])];
+  const anon=additions.get(k)||[];
+  for(const a of anon)if(anon.filter(b=>a.id===b.id).length===1&&!observations.some(b=>a.id===b.id))observations.push(a);
+  const ranked=[];
+  for(const choice of choices){
+   const {r,lo,hi}=choice;
+   if(!observations.every(o=>r.ids.includes(o.id)))continue;
+   const xs=observations.filter(o=>o.sec!==null).map(o=>r.arr[r.ids.indexOf(o.id)]-o.sec+(sourceAt-o.ts)/1000);
+   let x=xs.length?TTmedian(xs):(lo+hi)/2;
+   const error=Math.max(0,lo-x,x-hi);
+   if(xs.length&&error>(c.estimated?15:60))continue;
+   if(c.estimated&&!xs.length)continue;
+   x=Math.max(lo,Math.min(hi,x));
+   const spread=xs.length?Math.max(...xs.map(v=>Math.abs(v-x))):0;
+   ranked.push({r,x,spread,score:error+spread+(existing?.route.name===r.name?-5:0)+(old?.route.name===r.name?-3:0)});
+  }
+  ranked.sort((a,b)=>a.score-b.score);
+  const q=ranked[0];
+  if(!q)continue;
+  const ambiguous=!!(ranked[1]&&ranked[1].score-q.score<10&&ranked[1].r.name!==q.r.name);
+  if(ambiguous&&!existing){
+   const a=phase(q.r,q.x),b=phase(ranked[1].r,ranked[1].x);
+   if(a.station!==b.station||a.a!==b.a||a.b!==b.b)continue;
+  }
+  // If the raw data indicates a different journey we retain it, never overwrite it
+  // using a stale or conflicting car report.
+  if(existing&&Math.abs(existing._time-sourceAt)>15000)continue;
+  if(!observations.length&&!existing)continue; // no fabricated numbered trips
+  if(old&&old.destId===dest&&old.direction===c.direction&&old.route.name===q.r.name&&q.x<old.x-30)continue;
+  const p=phase(q.r,q.x),anchor=observations.slice().sort((a,b)=>(a.sec??0)-(b.sec??0))[0];
+  const t={...existing,line:c.line,trainNo:no,consist:car.CN1,carType:typeOf(car.CN1),
+   stationId:p.station||p.a,stationName:nameOf(p.station||p.a),direction:c.direction,
+   destination:nameOf(dest),destId:dest,_time:sourceAt,exactSource:'TrackInfo＋WebCorner',route:q.r,x:q.x,
+   anchor,observations,spread:q.spread,routeAmbiguous:ambiguous,enter:observations.some(o=>o.sec===null),
+   directionConflict:false,carStation:car.StationID,carTime:stamp(car.utime),
+   loads:[1,2,3,4,5,6].map(i=>+car['Cart'+i+'L']),corner:{sourceAt:c.sourceAt,slot:c.slot,from:c.from,to:c.to,eta:c.eta,consist:c.consist,estimated:c.estimated===true}};
+  current.set(k,t);
+ }
+ return {...parsed,out:[...current.values()]};
+}
+// Origin reservations persist over DO restarts. One inferred departure event may
+// release only one vehicle at a physical origin, irrespective of destination.
+function guardOrigins(list,raw,sourceAt){
+ const groups=new Map();
+ for(const t of list){
+  const origin=t.route.ids[0],next=t.route.ids[1],run=t.route.times[origin+'>'+next],k=key(t),old=history.get(k);
+  const same=old&&old.destId===t.destId&&old.direction===t.direction&&old.route.ids[0]===origin&&
+    (!consistKey(old.consist)||!consistKey(t.consist)||consistKey(old.consist)===consistKey(t.consist));
+  if(same&&old.x>=run){originWait.delete(k);continue;}
+  if(t.corner?.from&&t.corner.from!==origin){originWait.delete(k);continue;}
+  if(!t.corner?.estimated&&t.corner?.from===origin&&t.corner.to===next){
+   t._holdOrigin=false;originWait.delete(k);
+   if(same&&Number.isFinite(old._departAt))t._departAt=old._departAt;
+   const g=t.line+'|'+origin+'|'+t.direction;
+   const existing=originReservations.get(g);
+   if(!existing||existing.id!==k)originReservations.set(g,{id:k,at:sourceAt-Math.max(0,t.x)*1000,until:sourceAt+20000});
+   continue;
+  }
+  // An already moving vehicle must not be sent back to its origin by crowd data.
+  if(same&&old._holdOrigin===false&&old.x>=0&&t.x>=-30){
+   t._holdOrigin=false;t._departAt=old._departAt; t.x=Math.max(t.x,old.x);continue;
+  }
+  const atOrigin=t.x<=0||t.corner?.from===origin||same&&old._holdOrigin||
+    (t.carStation===origin&&Math.abs(t.carTime-t._time)<=45000&&t.x<run);
+  if(!atOrigin){originWait.delete(k);continue;}
+  const g=t.line+'|'+origin+'|'+t.direction,prev=originWait.get(k);
+  const since=prev?.g===g?prev.since:sourceAt;
+  originWait.set(k,{g,since,last:sourceAt});
+  const z={t,k,origin,next,run,since};const a=groups.get(g)||[];a.push(z);groups.set(g,a);
+ }
+ for(const [g,list] of groups){
+  list.sort((a,b)=>a.since-b.since||a.k.localeCompare(b.k));
+  let reservation=originReservations.get(g);
+  const events=[];
+  for(const o of raw.getTrackInfo){
+   const sec=seconds(o.CountDown),ts=stamp(o.NowDateTime);
+   if(sec===null||Math.abs(ts-sourceAt)>15000)continue;
+   let possible=list.filter(z=>norm(o.StationName)===norm(nameOf(z.next))&&norm(o.DestinationName)===norm(z.t.destination)&&
+      (!o.TrainNumber||String(o.TrainNumber)===String(z.t.trainNo)));
+   if(!possible.length)continue;
+   const z=possible[0],at=ts+(sec-z.run)*1000;
+   if(at<sourceAt-30000||at>sourceAt+180000)continue;
+   events.push({z,at,named:!!o.TrainNumber});
+  }
+  events.sort((a,b)=>a.at-b.at||Number(b.named)-Number(a.named));
+  if(!reservation||sourceAt>reservation.until){
+   const e=events.find(e=>!reservation||e.at>reservation.at+30000);
+   if(e){
+    const chosen=events.find(x=>x.named&&Math.abs(x.at-e.at)<=15000)||e;
+    reservation={id:chosen.z.k,at:chosen.at,until:Math.max(sourceAt,chosen.at)+30000};
+    originReservations.set(g,reservation);
+   }
+  }
+  for(const z of list){
+   if(reservation?.id===z.k&&sourceAt<=reservation.until){
+    z.t._holdOrigin=false;z.t._departAt=reservation.at;z.t.x=Math.max(-180,(z.t._time-reservation.at)/1000);
+   }else{z.t._holdOrigin=true;z.t.x=-.001;delete z.t._departAt;}
+  }
+ }
+ for(const [k,v] of originWait)if(sourceAt-v.last>300000)originWait.delete(k);
+ for(const [k,v] of originReservations)if(sourceAt-v.until>1800000)originReservations.delete(k);
+}
+
 const ttState=new Map();
 const TTINDEX=new Map();
 for(const g of TT.groups){let [rid,dir,dest,tag,ids,trips]=g;let k=[rid.split('-')[0],dir,dest,tag].join('|');let a=TTINDEX.get(k)||[];a.push({rid,dir,dest,tag,ids,trips});TTINDEX.set(k,a);}
@@ -49,9 +236,10 @@ function originSchedule(t,day){
 }
 function ttValid(s,t,day){
  if(!s||s.day!==day.day||s.tag!==day.tag||s.t.direction!==t.direction||s.t.destId!==t.destId||t._time<s.t._time||t._time>validUntil(s.t))return false;
- if(s.t.consist!=='—'&&t.consist!=='—'&&s.t.consist!==t.consist)return false;
+ if(consistKey(s.t.consist)&&consistKey(t.consist)&&consistKey(s.t.consist)!==consistKey(t.consist))return false;
  // Same number may be reused after the previous route ends; a genuine new origin
  // journey must not inherit the previous day's/previous run's lock.
+ if(s.locked&&s.t.route.ids[0]!==t.route.ids[0])return false;
  if(s.t.route.ids[0]===t.route.ids[0]&&s.t.x>s.t.route.arr.at(-1)-100&&t.x<90&&s.t.x-t.x>300)return false;
  return true;
 }
@@ -97,7 +285,7 @@ function nextOriginCandidate(t,day,event){
 }
 function firstTrackingObservations(t){
  // A single station countdown cannot establish that a later timetable slot is this train.
- if(!Number.isFinite(t.x)||t.x<0||t.directionConflict)return [];
+ if(!Number.isFinite(t.x)||t.x<0||t._holdOrigin||t.routeAmbiguous||t.directionConflict)return [];
  const observations=new Map();
  for(const o of ttObserved(t)){
   if(t.route.ids.includes(o.id))observations.set(o.id,o);
@@ -113,8 +301,8 @@ function firstTrackingCandidate(t,day,observations){
  }
  candidates.sort((a,b)=>a.diff.score-b.diff.score||a.c.id.localeCompare(b.c.id));
  const [best,second]=candidates;
- if(!best||Math.abs(best.diff.med)>FIRST_TRACK_MAX_OFFSET_SEC||
-    (second&&second.diff.score-best.diff.score<FIRST_TRACK_MARGIN_SEC))return null;
+ if(!best||Math.abs(best.diff.med)>(t.corner?90:FIRST_TRACK_MAX_OFFSET_SEC)||
+    (second&&second.diff.score-best.diff.score<(t.corner?45:FIRST_TRACK_MARGIN_SEC)))return null;
  // Check claims after scoring so a previously claimed best match never promotes a weaker trip.
  return claimedSchedules.has(best.c.id)?null:best.c;
 }
@@ -141,7 +329,7 @@ function ttUpdate(list,retained=[],sourceAt){
   let st={t,day:day.day,tag:day.tag,matchVersion:ORIGIN_MATCH_VERSION,locked:lock||null,
     originDeparture:old?.originDeparture||null,originAttempted:old?.originAttempted||false,
     method:old?.method||null,extraCandidate:old?.extraCandidate||false,
-    firstTrackingAttempted:old?.firstTrackingAttempted||false,
+    firstTrackingAttempted:false,proposal:old?.proposal||null,proposalCount:old?.proposalCount||0,proposalAt:old?.proposalAt||0,
     matchReason:old?.matchReason||null};
   ttState.set(k,st);
   if(st.locked){
@@ -155,7 +343,6 @@ function ttUpdate(list,retained=[],sourceAt){
     }else if(!st.firstTrackingAttempted&&!st.extraCandidate){
      const observations=firstTrackingObservations(t);
      if(observations.length>=2){
-      st.firstTrackingAttempted=true;
       firstTracking.push({t,st,day,observations});
      }
     }
@@ -189,9 +376,12 @@ function ttUpdate(list,retained=[],sourceAt){
   const {t,st,day,observations}=attempt;
   const c=firstTrackingCandidate(t,day,observations);
   if(!c){
-   t.schedule.reason=st.matchReason='首次追蹤與班表未能唯一配對';
+   st.proposal=null;st.proposalCount=0;
+   t.schedule.reason=st.matchReason='持續追蹤：班表未能唯一配對';
    continue;
   }
+  if(st.proposal!==c.id){st.proposal=c.id;st.proposalCount=0;}
+  if(t._time>st.proposalAt){st.proposalAt=t._time;st.proposalCount++;}
   const claims=proposed.get(c.id)||[];
   claims.push({...attempt,c});
   proposed.set(c.id,claims);
@@ -199,9 +389,21 @@ function ttUpdate(list,retained=[],sourceAt){
  for(const claims of proposed.values()){
   if(claims.length===1){
    const {t,st,day,c}=claims[0];
-   lockSchedule(t,st,day,c,'first_tracking');
+   const conflicts=[...ttState.values()].some(other=>{
+    if(!other.locked||other===st||other.t.line!==t.line||other.t.direction!==t.direction)return false;
+    for(const a of ttObserved(t)){
+     const b=ttObserved(other.t).find(o=>o.id===a.id);
+     const m=c.times[c.g.ids.indexOf(a.id)],n=other.locked.times[other.locked.g.ids.indexOf(a.id)];
+     if(!b||m==null||n==null||Math.abs(t._time-other.t._time)>45000)continue;
+     const actual=a.at-b.at,plan=(m-n)*60000;
+     if(Math.abs(actual)>30000&&Math.abs(plan)>30000&&actual*plan<0)return true;
+    }
+    return false;
+   });
+   if(st.proposalCount>=2&&!conflicts)lockSchedule(t,st,day,c,'continuous_tracking');
+   else t.schedule.reason=st.matchReason='候選班次，等待下一次獨立時間樣本';
   }else{
-   for(const {t,st} of claims)t.schedule.reason=st.matchReason='首次追蹤有多列車對應同一表定班次';
+   for(const {t,st} of claims){st.proposalCount=0;t.schedule.reason=st.matchReason='多列車對應同一表定班次';}
   }
  }
  // Legacy unverified locks must not survive even if an old train is being retained.
@@ -241,5 +443,5 @@ if(saved){
   // a new origin departure crossing, but its guessed timetable is never trusted.
   if(!verified)for(let [k,t] of history){let day=ttDay(t._time,t.line);ttState.set(k,{t,day:day.day,tag:day.tag,matchVersion:ORIGIN_MATCH_VERSION,locked:null,originDeparture:null,originAttempted:false,method:null});}
 }
-return {update(raw,sourceAt){let j=parseRaw(raw);let old=history;let fresh=j.out.filter(t=>t._time>=(old.get(key(t))?._time??0)&&sourceAt-t._time<=45000);let newKeys=new Set(fresh.map(key));let cars=new Map(raw.getCarWeightByInfoEx.map(c=>[c.TrainNumber,c]));let retained=[];for(let [k,t] of old){if(newKeys.has(k)||sourceAt>validUntil(t))continue;let c=cars.get(t.trainNo);if(c&&stamp(c.utime)>t._time&&((t.consist!=='—'&&c.CN1!==t.consist)||c.CID!==(t.direction==='UP'?'2':'1'))){ttState.delete(k);continue;}retained.push(t);}ttUpdate(fresh,retained,sourceAt);history=new Map([...fresh,...retained].map(t=>[key(t),t]));return {tracking:compact([...history.values()]),states:compact([...ttState]),summary,located:fresh.length,retained:retained.length,matchVersion:ORIGIN_MATCH_VERSION,lastMatchSourceAt,originSequences:compact([...originSequences]),claimedSchedules:compact([...claimedSchedules])};}};
+return {update(raw,sourceAt,pages={}){let j=fuseCorner(raw,parseRaw(raw),sourceAt,pages);let old=history;let fresh=j.out.filter(t=>t._time>=(old.get(key(t))?._time??0)&&sourceAt-t._time<=45000);let newKeys=new Set(fresh.map(key));let cars=new Map(raw.getCarWeightByInfoEx.map(c=>[c.TrainNumber,c]));let retained=[];for(let [k,t] of old){if(newKeys.has(k)||sourceAt>validUntil(t))continue;let c=cars.get(t.trainNo);if(c&&stamp(c.utime)>t._time&&((t.consist!=='—'&&c.CN1!==t.consist)||c.CID!==(t.direction==='UP'?'2':'1'))){ttState.delete(k);continue;}retained.push(t);}guardOrigins(fresh,raw,sourceAt);ttUpdate(fresh,retained,sourceAt);history=new Map([...fresh,...retained].map(t=>[key(t),t]));return {tracking:compact([...history.values()]),states:compact([...ttState]),summary,located:fresh.length,retained:retained.length,matchVersion:ORIGIN_MATCH_VERSION,lastMatchSourceAt,originSequences:compact([...originSequences]),claimedSchedules:compact([...claimedSchedules]),originWait:compact([...originWait]),originReservations:compact([...originReservations])};}};
 }
