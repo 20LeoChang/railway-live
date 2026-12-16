@@ -40,6 +40,7 @@ export class MetroTracker extends DurableObject {
   }
   async fetch(request){
     const u=new URL(request.url),path=u.pathname;
+    if(path==='/api/north-snapshot')return json(await this.northSnapshot());
     if(path==='/internal/tick'){await this.refresh();return new Response(null,{status:204});}
     if(path==='/api/journeys'){
       const no=u.searchParams.get('trainNo'),line=u.searchParams.get('line'),cutoff=Date.now()-86400000,current=u.searchParams.get('current')==='1';
@@ -66,6 +67,48 @@ export class MetroTracker extends DurableObject {
       ageSeconds:Number.isFinite(sourceAt)?Math.max(0,(Date.now()-sourceAt)/1000):null,
       stale:noActiveTrains||!Number.isFinite(sourceAt)||Date.now()-sourceAt>45000,error:this.error});
   }
+  // Independent 15-second demand-driven north cache, shared by all visitors.
+  async northSnapshot(){
+    if(this.northInflight)return this.northInflight;
+    this.northInflight=(async()=>{
+      if(!this.northCache)this.northCache=(await this.ctx.storage.get('north-v20-snapshot'))||{official:{},feed:null,lastAttempt:0,errors:{}};
+      if(Date.now()-this.northCache.lastAttempt<ACTIVE_MS)return this.northCache;
+      this.northCache.lastAttempt=Date.now();
+      return this.refreshNorth();
+    })().finally(()=>{this.northInflight=null;});
+    return this.northInflight;
+  }
+  async refreshNorth(){
+    const n=this.northCache;
+    const get=async(url,validate)=>{
+      const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),7500);
+      try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'},cache:'no-store'});
+        if(!r.ok)throw Error('HTTP '+r.status);
+        const data=await r.json();if(!validate(data))throw Error('資料格式不符');
+        return {data,at:Date.now()};
+      }finally{clearTimeout(timer);}
+    };
+    const sources=[
+      ['track','https://trainstatus.ntmetro.com.tw/roadmap/circular_data.php',x=>Number(x?.code)===0&&Array.isArray(x.data)&&x.data.every(t=>t.trainSetId!=null&&[1,2].includes(+t.trainDirection)&&Number.isFinite(+t.occupiedTrackId1))],
+      ['eta','https://trainstatus.ntmetro.com.tw/roadmap/circular_time.php',x=>Array.isArray(x)&&x.every(t=>typeof t.SID==='string'&&[1,2].includes(+t.PDir)&&t.seconds!=null)],
+      ['feed','https://ntmetro-live-api.maichouyu.workers.dev/',x=>Array.isArray(x?.trains)]
+    ];
+    await Promise.all(sources.map(async([key,url,validate])=>{
+      try{
+        if(n.retryAfter?.[key]>Date.now())return;
+        const result=await get(url,validate);
+        if(key==='feed')n.feed=result.data;
+        else n.official[key]={at:result.at,data:key==='track'?result.data.data:result.data};
+        delete n.errors[key];if(n.retryAfter)delete n.retryAfter[key];
+      }catch(e){
+        n.errors[key]=String(e.message||e);
+        if(/HTTP (429|503)/.test(n.errors[key]))(n.retryAfter??={})[key]=Date.now()+60000;
+      }
+    }));
+    await this.ctx.storage.put('north-v20-snapshot',n);
+    return n;
+  }
+
   // One shared in-flight cycle for alarm, watchdog and all frontend clients.
   async refresh(){
     if(this.inflight)return this.inflight;
@@ -131,7 +174,7 @@ export class MetroTracker extends DurableObject {
   async alarm(){await this.refresh();}
 }
 export default {
-  async fetch(request,env){let u=new URL(request.url);if(u.pathname==='/api/snapshot'||u.pathname==='/api/journeys'){if(request.method!=='GET')return new Response('Method not allowed',{status:405});let stub=env.TRACKER.get(env.TRACKER.idFromName('trtc-main'));return stub.fetch(new Request('https://internal'+u.pathname+u.search));}if(u.pathname.startsWith('/api/'))return new Response('Not found',{status:404});return env.ASSETS.fetch(request);},
+  async fetch(request,env){let u=new URL(request.url);if(u.pathname==='/api/snapshot'||u.pathname==='/api/journeys'||u.pathname==='/api/north-snapshot'){if(request.method!=='GET')return new Response('Method not allowed',{status:405});let stub=env.TRACKER.get(env.TRACKER.idFromName('trtc-main'));return stub.fetch(new Request('https://internal'+u.pathname+u.search));}if(u.pathname.startsWith('/api/'))return new Response('Not found',{status:404});return env.ASSETS.fetch(request);},
   async scheduled(controller,env,ctx){
     // Keep existing minute Cron compatible, but only use it once each 10 min as a
     // watchdog/bootstrap if an alarm is missing. It cannot force an upstream poll.
