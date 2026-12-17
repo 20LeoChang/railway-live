@@ -1,7 +1,7 @@
 import { D0, TT } from './data.mjs';
 import {cornerUnique,consistKey} from './corner.mjs';
 export const stamp=s=>Date.parse(String(s).replace(' ','T')+'+08:00');
-export const ORIGIN_MATCH_VERSION=3;
+export const ORIGIN_MATCH_VERSION=4;
 export function createEngine(saved=null,dayMode='auto'){
 const D=structuredClone(D0);let history=new Map(),rawCount=0,summary='';
 const norm=s=>String(s||'').replace(/臺/g,'台').replace(/捷運|站|\s/g,'');
@@ -271,6 +271,10 @@ function nextOriginCandidate(t,day,event){
   if(!c||claimedSchedules.has(c.id)||c.originAt===candidates[firstIndex].originAt||
     (candidates[firstIndex+2]?.originAt===c.originAt)||
     originAt-c.originAt>MAX_SEQUENCE_LATENESS_MS){loseSequence(event.key);return null;}
+  if(originAt-c.originAt>180000){
+   const competing=candidates.slice(firstIndex+2).some(v=>!claimedSchedules.has(v.id)&&Math.abs(v.originAt-originAt)<=SEED_WINDOW_MS);
+   if(competing){loseSequence(event.key);return {ambiguous:true};}
+  }
   return {c,method:'origin_sequence'};
  }
  // When mid-day tracking starts or there was a verified observation gap, only
@@ -330,9 +334,21 @@ function ttUpdate(list,retained=[],sourceAt){
     originDeparture:old?.originDeparture||null,originAttempted:old?.originAttempted||false,
     method:old?.method||null,extraCandidate:old?.extraCandidate||false,
     firstTrackingAttempted:false,proposal:old?.proposal||null,proposalCount:old?.proposalCount||0,proposalAt:old?.proposalAt||0,
-    matchReason:old?.matchReason||null};
+    matchReason:old?.matchReason||null, suspectCount:old?.suspectCount||0,suspectAt:old?.suspectAt||0,ambiguousOrigin:old?.ambiguousOrigin||false};
   ttState.set(k,st);
   if(st.locked){
+    const obs=firstTrackingObservations(t), diff=ttDiff(st.locked,obs);
+    // A large delay alone is not reason to change the identity. A competing
+    // schedule makes the delay ambiguous, not automatically zero.
+    const alternative=diff&&diff.n>=2&&Math.abs(diff.med)>180&&originSchedule(t,day).some(c=>{
+      if(c.id===st.locked.id||claimedSchedules.has(c.id))return false;
+      const d=ttDiff(c,obs);return d&&d.n>=2&&d.spread<=75&&Math.abs(d.med)<=90;
+    });
+    if(t._time>st.suspectAt){st.suspectAt=t._time;st.suspectCount=alternative?st.suspectCount+1:0;}
+    if(st.suspectCount>=2){
+      t.schedule={status:'uncertain',c:null,day,matchVersion:ORIGIN_MATCH_VERSION,reason:'大幅偏差且另有相容班次，無法區分誤點或漏班'};
+      loseSequence(seqKey);continue;
+    }
     t.schedule={status:'locked',c:st.locked,delta:ttDiff(st.locked,ttObserved(t)),day,matchVersion:ORIGIN_MATCH_VERSION,originDeparture:st.originDeparture,method:st.method};
   }else{
     t.schedule={status:'none',c:null,day,matchVersion:ORIGIN_MATCH_VERSION,extraCandidate:st.extraCandidate,reason:st.matchReason||(t.x<0?'尚未發車':'等待足夠的首次追蹤資料')};
@@ -340,7 +356,7 @@ function ttUpdate(list,retained=[],sourceAt){
      st.originDeparture=event;
      st.originAttempted=true;
      pending.push({t,st,day,event});
-    }else if(!st.firstTrackingAttempted&&!st.extraCandidate){
+    }else if(!st.firstTrackingAttempted&&!st.extraCandidate&&!st.ambiguousOrigin){
      const observations=firstTrackingObservations(t);
      if(observations.length>=2){
       firstTracking.push({t,st,day,observations});
@@ -359,6 +375,7 @@ function ttUpdate(list,retained=[],sourceAt){
  for(let z of pending){
   let {t,st,day,event}=z,result=ambiguous.has(z)?null:nextOriginCandidate(t,day,event);
   if(!result){loseSequence(event.key);t.schedule.reason=st.matchReason='已觀測始發，但班次未能唯一確認';continue;}
+  if(result.ambiguous){st.ambiguousOrigin=true;t.schedule.reason=st.matchReason='始發順序與時間矛盾，待確認（不強制換班）';continue;}
   if(result.extraCandidate){
    st.extraCandidate=true;
    t.schedule.extraCandidate=true;
