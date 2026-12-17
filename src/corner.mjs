@@ -7,14 +7,14 @@ export const consistKey = value => {
     return parts.length===2 && parts.every(n=>Number.isInteger(n)&&n>0) ? parts.sort((a,b)=>a-b).join('/') : null;
 };
 function etaRange(value, sourceAt) {
-    const m=/^(\d{1,2}):(\d{2})$/.exec(value);
-    if(!m || +m[1]>23 || +m[2]>59)return null;
+    const m=/^(\*?)\s*(\d{1,2}):(\d{2})$/.exec(value);
+    if(!m || +m[2]>23 || +m[3]>59)return null;
     const midnight=Math.floor((sourceAt+8*3600000)/86400000)*86400000-8*3600000;
-    let at=midnight+(+m[1]*60 + +m[2])*60000;
+    let at=midnight+(+m[2]*60 + +m[3])*60000;
     if(at<sourceAt-12*3600000)at+=86400000;
     if(at>sourceAt+12*3600000)at-=86400000;
     // Unknown rounding convention: allow ±60s, not an exact seconds observation.
-    return {text:value, minAt:at-60000,maxAt:at+60000};
+    return {text:m[2].padStart(2,'0')+':'+m[3], starred:!!m[1], minAt:at-60000,maxAt:at+60000};
 }
 export function parseCorner(html, route) {
     const line=route==='O1'?'O':route;
