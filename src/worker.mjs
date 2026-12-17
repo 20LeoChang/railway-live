@@ -64,7 +64,7 @@ export class MetroTracker extends DurableObject {
       return {...t,journeyId:journey.tripId,lastStationEvent:journey.lastStationEvent??null};
     });
     return json({raw,tracking,summary:engine.summary,sourceAt,fetchedAt,
-      fusionVersion:22,cornerHealth:Object.fromEntries(CORNER_ROUTES.map(r=>[r,{sourceAt:this.cornerPages[r]?.sourceAt??null,error:this.cornerErrors[r]??null,selected:this.cornerPages[r]?.selected??null}])),
+      fusionVersion:221,cornerHealth:Object.fromEntries(CORNER_ROUTES.map(r=>[r,{sourceAt:this.cornerPages[r]?.sourceAt??null,error:this.cornerErrors[r]??null,selected:this.cornerPages[r]?.selected??null}])),
       pollIntervalMs:this.interval,updateMode:'adaptive-alarm',pollState:this.poll.mode,
       nextPollAt:this.nextDue(),lastCheckedAt:this.poll.lastAttempt,noActiveTrains,
       ageSeconds:Number.isFinite(sourceAt)?Math.max(0,(Date.now()-sourceAt)/1000):null,
@@ -84,7 +84,7 @@ export class MetroTracker extends DurableObject {
       const choices=targets.length?targets:stations;
       const index=this.cornerCursor[route]||0;
       // Every fourth poll is the overview; other polls sample downstream stations.
-      const selected=index%4===0?null:choices[Math.floor(index-index/4)%choices.length]||null;
+      const selected=null; // 2.2.1: overview only; BR station pages have independent cache
       this.cornerCursor[route]=index+1;
       const url='https://web.metro.taipei/pages2026/WebCorner/'+route+(selected?'/'+selected:'');
       const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),6500);
@@ -134,6 +134,12 @@ export class MetroTracker extends DurableObject {
     const brTask=async()=>{
       const page=await this.cornerFetch('BR');
       if(page)n.official.br=page;
+      // Station requests run in the background; overview/Y never waits for 24 pages.
+      if(page&&!this.brRound&&Date.now()>=(n.brNext||0)){
+        n.brNext=Date.now()+ACTIVE_MS;
+        this.brRound=this.fetchBRStations(n,page.stations).finally(()=>{this.brRound=null;});
+        this.ctx.waitUntil(this.brRound);
+      }
       if(this.cornerErrors.BR)n.errors.br=this.cornerErrors.BR;
       else delete n.errors.br;
     };
@@ -151,6 +157,36 @@ export class MetroTracker extends DurableObject {
     })]);
     await this.ctx.storage.put('north-v20-snapshot',n);
     return n;
+  }
+
+  async fetchBRStations(n,stations){
+    const ids=[...new Set(stations)].filter(s=>/^BR(?:0[1-9]|1[0-9]|2[0-4])$/.test(s)).sort();
+    n.official.brStations??={};
+    let active=new Set(),stop=false;
+    const job=async(id)=>{
+      const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),3000);
+      try{
+        const r=await fetch('https://web.metro.taipei/pages2026/WebCorner/BR/'+id,{signal:ac.signal,headers:{Accept:'text/html'},cache:'no-store'});
+        if(r.status===429||r.status===503){stop=true;const h=r.headers.get('Retry-After');const secs=h==null?NaN:Number(h);n.brNext=Math.max(Date.now()+60000,Number.isFinite(secs)?Date.now()+secs*1000:Date.parse(h||'')||0);throw Error('HTTP '+r.status);}
+        if(!r.ok)throw Error('HTTP '+r.status);
+        const p=parseCorner(await r.text(),'BR');
+        if(p.selected!==id||Date.now()-p.sourceAt>120000||p.sourceAt>Date.now()+5000)throw Error('車站或來源時間不符');
+        const old=n.official.brStations[id];
+        if(!old||p.sourceAt>=old.sourceAt)n.official.brStations[id]={sourceAt:p.sourceAt,at:Date.now(),data:p.data.filter(t=>t.key&&t.eta?.station===id&&Number.isFinite(t.eta.minAt)).map(({key,direction,destination,eta})=>({key,direction,destination,eta}))};
+        delete n.errors['br:'+id];
+      }catch(e){n.errors['br:'+id]=String(e.message||e);}finally{clearTimeout(timer);}
+    };
+    // 500 ms between starts, maximum 3 concurrent station requests. Slow/limited
+    // upstreams take longer; do not pile up requests or launch overlapping rounds.
+    for(const id of ids){
+      if(stop)break;
+      while(active.size>=3)await Promise.race(active);
+      if(stop)break;
+      const promise=job(id).finally(()=>active.delete(promise));active.add(promise);
+      await new Promise(r=>setTimeout(r,500));
+    }
+    await Promise.all(active);
+    await this.ctx.storage.put('north-v20-snapshot',n);
   }
 
   // One shared in-flight cycle for alarm, watchdog and all frontend clients.
