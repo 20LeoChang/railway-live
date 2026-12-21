@@ -804,7 +804,7 @@ button.active,.tabs button.active {
   --rowH: 66px;
   --track-center: calc(var(--timeCol) + var(--tripGap) + var(--trackCol)/2);
   --track-end: calc(var(--rowH)/2);
-  transition: --v1-trip-progress .45s linear;
+  transition: none;
 }
 .v1TripTrack::before,.v1TripTrack::after {
   content: '';
@@ -1015,7 +1015,7 @@ button.active,.tabs button.active {
   border-radius: 4px;
   color: #713f12;
 }
-</style></head><body><div class="container"><header><div><h1>列車即時追蹤系統 <small style="font-size:11px;font-weight:500">v2.2.4</small></h1><span class="badge" id="modeBadge">等待即時資料</span> <small id="timestamp"></small></div><div class="row"><button id="live">重新同步</button></div></header><nav class="tabs" id="regionTabs"><button class="active" data-region="trtc">大臺北捷運</button><button data-region="north">中運量車站</button><button data-region="ty">桃園</button><button data-region="tc">台中</button><button data-region="kh">高雄</button></nav><main id="v1More" class="panel hidden"><h2>更多／設定</h2><div id="v1Settings"></div><div class="row"><button id="v1Rail">雙向路線圖</button><button id="v1Roster">未定位列車</button></div><p class="muted">v2.2.4 · 位置與速度為模型推估，非 GPS。</p></main><section id="v1SearchStations" class="panel hidden"><h2>搜尋車站</h2><input id="v1StationQuery" placeholder="站名或代碼"><div id="v1StationMatches"></div></section><section id="v1RegionalNotice" class="panel hidden">此系統目前僅提供來源動態與車站看板，尚未建立精細地圖定位。<button id="v1RegionalSearch">查看列車</button></section><div id="coreArea"><nav class="tabs" id="tabs"></nav><section class="panel summary" id="v1Stats"><div class="tile dark"><small style="color:#eee">列車識別數</small><div class="big" id="count">0</div><small style="color:#ddd" id="countInfo"></small></div><div class="tile"><small>上下行分佈</small><div class="big" id="dirs">—</div><small>上行 / 下行</small></div><div class="tile"><small>各車型出車比例</small><div id="types" class="row" style="margin-top:8px"></div></div></section><section class="panel" id="v1CorePanel"><div class="row spread" id="v1StatusRow"><div class="switch" id="switch"><button data-view="map" class="active">即時地圖</button><button data-view="rail">雙向路線圖</button><button data-view="list">在線動態</button><button data-view="roster">未定位列車</button><button data-view="platform">月台倒數</button></div><small id="status"></small></div><div class="row" id="v1Filter" style="margin-top:12px"><input id="search" placeholder="搜尋車次、車組、車型、站名"><select id="direction"><option value="">所有方向</option><option>UP</option><option>DOWN</option></select></div><div class="row" id="v1Day" style="margin-top:8px"><select id="ttDay" aria-label="營運日"><option value="auto">班表：自動平假日</option><option value="weekday">平日</option><option value="sat">週六</option><option value="holiday">週日／國定假日</option></select><small id="ttSummary">班表尚未配對</small></div><div id="mapView" style="margin-top:12px"><div class="mapwrap"><div id="map"></div><svg id="fallback" aria-label="地理軌道路網"></svg><div class="maptools"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="fit">全圖</button><button id="follow">跟隨</button></div></div><div id="detail" class="detail">點選地圖上的列車查看詳細資訊。</div><div id="fullTimeline" class="detail hidden"></div></div><div id="railView" class="hidden" style="margin-top:12px"></div><div id="listView" class="hidden" style="margin-top:12px"></div><div id="rosterView" class="hidden" style="margin-top:12px"></div><div id="platformView" class="hidden" style="margin-top:12px"><div class="row"><select id="platformStation"></select><select id="platformDirection"><option value="">雙向</option><option value="UP">上行</option><option value="DOWN">下行</option></select></div><div class="v112BoardControls"><div class="switch" id="v112BoardScope" role="group" aria-label="車站時刻表範圍"><button class="active" data-board-scope="upcoming" aria-pressed="true">接下來</button><button data-board-scope="all" aria-pressed="false">全天班表</button></div><small id="v112BoardDay"></small></div><div id="platformRows"></div></div></section></div><section class="panel hidden" id="regionalArea"><div class="row spread"><h2 id="regionTitle" style="margin:0;font-size:19px"></h2><button id="regionRefresh">重新整理</button></div><p class="muted" id="regionHealth" aria-live="polite"></p><nav class="tabs" id="regionalLines"></nav><div class="row"><input id="regionalSearch" placeholder="搜尋車次、編組、車站"><select id="regionalDir"><option value="">雙向</option><option>UP</option><option>DOWN</option></select></div><div class="row" style="margin-top:10px"><button id="regionTrainTab" class="active">列車動態</button><button id="regionBoardTab">月台倒數</button><small id="regionalCount"></small></div><div id="regionalTrains" style="margin-top:12px"></div><div id="regionalBoard" class="hidden" style="margin-top:12px"><div class="row"><select id="regionalStation" aria-label="選擇車站"></select></div><div id="regionalBoardRows"></div></div><div id="regionalDetail" class="detail hidden"></div><p class="foot">其他系統先展示來源提供的區間、車次、編組與 ETA；沒有實測座標、速度或倒數時不自行填入。文湖線無車次倒數與擁擠度編組分開顯示。資料超過45秒標記延遲，不以舊資料倒數。</p></section><div class="foot" id="v1Foot">高運量四線物理定位＋全臺其他系統資料看板。TDX 2026-10-03 v41 靜態班表重建，非即時班表；不修改定位及官方倒數。麥臭魚原始 TrackInfo（15秒輪詢）、CarWeight、北捷官方2026-08-30站間行駛／停站秒數、國土測繪中心線型及站點。反向行駛時間沿用 CSV 單方向資料，非實測；超高暫設60 mm、超高不足60 mm，最高80 km/h、加減速度1 m/s²。地圖位置與速度是模型推估，非 GPS。線上底圖 © OpenStreetMap contributors。未驗證 API 網路連通與授權。</div></div><nav id="v1Nav" aria-label="主要功能"><button data-page="map" class="active"><span>⌖</span>地圖</button><button data-page="station"><span>▤</span>車站</button><button data-page="search"><span>⌕</span>搜尋</button><button data-page="more"><span>⚙</span>更多</button></nav><section id="v1DetailPage" class="hidden" aria-label="列車詳情"><div class="v1DetailHeader"><button id="v1Back">‹ 返回</button><b>列車詳情</b><button id="v1Track">地圖追蹤</button></div><div id="v1DetailContent"></div></section><script id="network" type="application/json">
+</style></head><body><div class="container"><header><div><h1>列車即時追蹤系統 <small style="font-size:11px;font-weight:500">v2.2.5</small></h1><span class="badge" id="modeBadge">等待即時資料</span> <small id="timestamp"></small></div><div class="row"><button id="live">重新同步</button></div></header><nav class="tabs" id="regionTabs"><button class="active" data-region="trtc">大臺北捷運</button><button data-region="north">中運量車站</button><button data-region="ty">桃園</button><button data-region="tc">台中</button><button data-region="kh">高雄</button></nav><main id="v1More" class="panel hidden"><h2>更多／設定</h2><div id="v1Settings"></div><div class="row"><button id="v1Rail">雙向路線圖</button><button id="v1Roster">未定位列車</button></div><p class="muted">v2.2.5 · 位置與速度為模型推估，非 GPS。</p></main><section id="v1SearchStations" class="panel hidden"><h2>搜尋車站</h2><input id="v1StationQuery" placeholder="站名或代碼"><div id="v1StationMatches"></div></section><section id="v1RegionalNotice" class="panel hidden">此系統目前僅提供來源動態與車站看板，尚未建立精細地圖定位。<button id="v1RegionalSearch">查看列車</button></section><div id="coreArea"><nav class="tabs" id="tabs"></nav><section class="panel summary" id="v1Stats"><div class="tile dark"><small style="color:#eee">列車識別數</small><div class="big" id="count">0</div><small style="color:#ddd" id="countInfo"></small></div><div class="tile"><small>上下行分佈</small><div class="big" id="dirs">—</div><small>上行 / 下行</small></div><div class="tile"><small>各車型出車比例</small><div id="types" class="row" style="margin-top:8px"></div></div></section><section class="panel" id="v1CorePanel"><div class="row spread" id="v1StatusRow"><div class="switch" id="switch"><button data-view="map" class="active">即時地圖</button><button data-view="rail">雙向路線圖</button><button data-view="list">在線動態</button><button data-view="roster">未定位列車</button><button data-view="platform">月台倒數</button></div><small id="status"></small></div><div class="row" id="v1Filter" style="margin-top:12px"><input id="search" placeholder="搜尋車次、車組、車型、站名"><select id="direction"><option value="">所有方向</option><option>UP</option><option>DOWN</option></select></div><div class="row" id="v1Day" style="margin-top:8px"><select id="ttDay" aria-label="營運日"><option value="auto">班表：自動平假日</option><option value="weekday">平日</option><option value="sat">週六</option><option value="holiday">週日／國定假日</option></select><small id="ttSummary">班表尚未配對</small></div><div id="mapView" style="margin-top:12px"><div class="mapwrap"><div id="map"></div><svg id="fallback" aria-label="地理軌道路網"></svg><div class="maptools"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="fit">全圖</button><button id="follow">跟隨</button></div></div><div id="detail" class="detail">點選地圖上的列車查看詳細資訊。</div><div id="fullTimeline" class="detail hidden"></div></div><div id="railView" class="hidden" style="margin-top:12px"></div><div id="listView" class="hidden" style="margin-top:12px"></div><div id="rosterView" class="hidden" style="margin-top:12px"></div><div id="platformView" class="hidden" style="margin-top:12px"><div class="row"><select id="platformStation"></select><select id="platformDirection"><option value="">雙向</option><option value="UP">上行</option><option value="DOWN">下行</option></select></div><div class="v112BoardControls"><div class="switch" id="v112BoardScope" role="group" aria-label="車站時刻表範圍"><button class="active" data-board-scope="upcoming" aria-pressed="true">接下來</button><button data-board-scope="all" aria-pressed="false">全天班表</button></div><small id="v112BoardDay"></small></div><div id="platformRows"></div></div></section></div><section class="panel hidden" id="regionalArea"><div class="row spread"><h2 id="regionTitle" style="margin:0;font-size:19px"></h2><button id="regionRefresh">重新整理</button></div><p class="muted" id="regionHealth" aria-live="polite"></p><nav class="tabs" id="regionalLines"></nav><div class="row"><input id="regionalSearch" placeholder="搜尋車次、編組、車站"><select id="regionalDir"><option value="">雙向</option><option>UP</option><option>DOWN</option></select></div><div class="row" style="margin-top:10px"><button id="regionTrainTab" class="active">列車動態</button><button id="regionBoardTab">月台倒數</button><small id="regionalCount"></small></div><div id="regionalTrains" style="margin-top:12px"></div><div id="regionalBoard" class="hidden" style="margin-top:12px"><div class="row"><select id="regionalStation" aria-label="選擇車站"></select></div><div id="regionalBoardRows"></div></div><div id="regionalDetail" class="detail hidden"></div><p class="foot">其他系統先展示來源提供的區間、車次、編組與 ETA；沒有實測座標、速度或倒數時不自行填入。文湖線無車次倒數與擁擠度編組分開顯示。資料超過45秒標記延遲，不以舊資料倒數。</p></section><div class="foot" id="v1Foot">高運量四線物理定位＋全臺其他系統資料看板。TDX 2026-10-03 v41 靜態班表重建，非即時班表；不修改定位及官方倒數。麥臭魚原始 TrackInfo（15秒輪詢）、CarWeight、北捷官方2026-08-30站間行駛／停站秒數、國土測繪中心線型及站點。反向行駛時間沿用 CSV 單方向資料，非實測；超高暫設60 mm、超高不足60 mm，最高80 km/h、加減速度1 m/s²。地圖位置與速度是模型推估，非 GPS。線上底圖 © OpenStreetMap contributors。未驗證 API 網路連通與授權。</div></div><nav id="v1Nav" aria-label="主要功能"><button data-page="map" class="active"><span>⌖</span>地圖</button><button data-page="station"><span>▤</span>車站</button><button data-page="search"><span>⌕</span>搜尋</button><button data-page="more"><span>⚙</span>更多</button></nav><section id="v1DetailPage" class="hidden" aria-label="列車詳情"><div class="v1DetailHeader"><button id="v1Back">‹ 返回</button><b>列車詳情</b><button id="v1Track">地圖追蹤</button></div><div id="v1DetailContent"></div></section><script id="network" type="application/json">
 {
   "stations": {
     "O50": {
@@ -193503,7 +193503,7 @@ function motionError222(scope,error){
     const now=Date.now();
     if(now-(motionErrors222.get(scope)||0)>=30000){
         motionErrors222.set(scope,now);
-        console.warn('[rail 2.2.4] '+scope,error);
+        console.warn('[rail 2.2.5] '+scope,error);
     }
     if(motionErrors222.size>300)for(const [k,v] of motionErrors222)if(now-v>300000)motionErrors222.delete(k);
 }
@@ -193722,50 +193722,13 @@ function highMotionRate222(sample,rate){
     return motionRate222(sample.baseSpeed,sample.p.remaining*sample.modelTime/sample.p.run,rate,sample.limit);
 }
 function carryDisplay(old, t, now) {
-    if (old._pending && !old._fallback)
-        old = old._pending.old;
-    if (old.consist !== '—' && t.consist !== '—' && old.consist !== t.consist)
-        return;
-    const prev = compute(old, now), p = phase(old.route, prev.axis), r = t.route;
-    let x = null, rate = old._display?.rate ?? 1;
-    if (p.station && r.ids.includes(p.station)) {
-        let i = r.ids.indexOf(p.station), oi = old.route.ids.indexOf(p.station), d = Math.max(0, prev.axis - old.route.arr[oi]);
-        let dwell = i === r.ids.length - 1 ? 0 : i === 0 ? 0 : r.dwell[p.station] || 0;
-        x = r.arr[i] + Math.min(d, dwell);
-        if (old.direction !== t.direction)
-            rate = 1;
-    }
-    else if (p.a && p.b) {
-        let i = r.ids.indexOf(p.a);
-        if (i >= 0 && r.ids[i + 1] === p.b) {
-            x = r.arr[i + 1] - p.remaining;
-            t._massLock = { a: p.a, b: p.b, mass: prev.massUsed || old.weight.mass };
-        }
-        else if (old.direction !== t.direction) {
-            let j = r.ids.indexOf(p.b);
-            if (j >= 0 && r.ids[j + 1] === p.a) { // Direction changed before the previous movement could reach the shared station. Keep a pending approach, then reverse at the station.
-                t._pending = { old, station: p.b };
-                return;
-            }
-        }
-    }
-    if (x !== null) {
-        if (p.station === r.ids[0]) x = -0.001;
-        if(p.station)rate=1;
-        const raw=rawAxis(t,now), target=samplePhase(t,raw), current=samplePhase(t,x);
-        let votes=old._display?.votes||0;
-        const fresh=t._time>old._time && !t._holdOrigin && old.direction===t.direction && !t.routeAmbiguous && t.spread<=15;
-        const same=current.p.a===target.p.a && current.p.b===target.p.b && !current.p.station && !target.p.station;
-        if(fresh && same && Number.isFinite(target.progress) && Number.isFinite(current.progress)){
-            const error=(target.progress-current.progress)*current.distance;
-            rate=Math.abs(error)>150?Math.max(.92,Math.min(1.08,1+error/3000)):1;
-            votes=0;
-        }else if(fresh && raw>x+30 && !same){votes++; if(votes>=2 && now-old._time>45000){x=raw;votes=0;}}
-        else if(fresh){votes=0;rate=1;}
-        t._display = { x, last: now, rate, votes };
-    }
-    else
-        t._pending = { old, station: null };
+    // Fresh accepted observations replace the display anchor immediately.
+    delete t._pending;
+    delete t._massLock;
+    delete t._fallback;
+    const at = Math.min(now, t._time + 45000);
+    const x = rawAxis(t, at);
+    t._display = {x, last: at, rate: 1, votes: 0};
 }
 function advanceDisplay(t, now) {
     const until = Math.min(now, t._time + 45000);
@@ -194367,7 +194330,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && fu
 window.addEventListener('online', () => { if (fusion.region !== 'trtc')
     fetchRegion(); });
 // Railway Live v1.4 — single-file frontend, compatible with the deployed worker API.
-const V1_VERSION = '2.2.4';
+const V1_VERSION = '2.2.5';
 let v1Page = 'map', v1DetailOpen = false, v1Return = 'map', v1Raw = null, v1DetailKey = '', v1LastDetailHtml = '', v1Events = [], v1EventJourney = '', v1HistoryToken = 0, v1HistAt = 0;
 const v1PlanCache = new Map();
 const v1Delta = d => !Number.isFinite(d) ? null : Math.abs(d) <= 30 ? 0 : Math.sign(d) * Math.max(1, Math.floor(Math.abs(d) / 60 + .5));
@@ -195900,35 +195863,17 @@ function regionalFresh222(old,ts,now){
 function regionalElapsed22(id, from, to, direction, ts, now, profile, target) {
     const k=direction+'|'+from+'>'+to;
     let old=regionalTracks22.get(id);
-    if(old&&ts-old.ts>45000){regionalTracks22.delete(id);old=null;}
-    regionalAdvance221(old,now);
     if(old && ts<old.ts)return old.profile?regionalState222(old):null;
-    if(old?.profile && old.key!==k && old.to===from && old.direction===direction && ts-old.ts<=120000 && old.elapsed<old.profile.runtime){
-        regionalFresh222(old,ts,now);
-        old.rate=1;
-        return regionalState222(old);
-    }
-    if(!old||old.key!==k||ts-old.ts>120000){
-        const launch=old && (old.station===from||old.to===from) && ts-old.ts<=120000;
-        old={key:k,direction,ts,elapsed:launch?0:Math.max(0,Math.min(profile.runtime*.98,target+Math.max(0,Math.min(45,(now-ts)/1000)))),last:now,profile,station:null,from,to,rate:1};
+    if(!old || old.key!==k || ts>old.ts || (ts===old.ts && target!==old.target)){
+        const age=Math.max(0,Math.min(45,(now-ts)/1000));
+        old={key:k,direction,ts,target,elapsed:Math.max(0,Math.min(profile.runtime,target+age)),last:Math.min(now,ts+45000),profile,station:null,from,to,rate:1};
         regionalTracks22.set(id,old);
-    }else if(ts>old.ts){
-        const actual=circularSample(old.profile,old.elapsed), observed=circularSample(profile,target+Math.max(0,(now-ts)/1000));
-        const error=(observed.progress-actual.progress)*old.profile.length;
-        old.rate=Math.abs(error)>150?Math.max(.92,Math.min(1.08,1+error/3000)):1;
-        regionalFresh222(old,ts,now);
-    }
+    }else regionalAdvance221(old,now);
     return regionalState222(old);
 }
 function regionalStation22(id,station,direction,ts,now){
-    let old=regionalTracks22.get(id);
-    if(old&&ts-old.ts>45000){regionalTracks22.delete(id);old=null;}
-    regionalAdvance221(old,now);
-    if(old?.to===station && old.profile && ts>=old.ts && ts-old.ts<=120000 && old.elapsed<old.profile.runtime){
-        regionalFresh222(old,ts,now);
-        old.rate=1;
-        return {...regionalSample222(regionalState222(old)),from:old.from,to:station,length:old.profile.length};
-    }
+    const old=regionalTracks22.get(id);
+    if(old && ts<old.ts && old.profile)return regionalSample222(regionalState222(old));
     if(!old||ts>=old.ts)regionalTracks22.set(id,{station,direction,ts,key:null,last:now});
     return null;
 }
