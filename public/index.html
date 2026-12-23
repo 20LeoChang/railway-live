@@ -1015,7 +1015,7 @@ button.active,.tabs button.active {
   border-radius: 4px;
   color: #713f12;
 }
-</style></head><body><div class="container"><header><div><h1>列車即時追蹤系統 <small style="font-size:11px;font-weight:500">v2.2.5</small></h1><span class="badge" id="modeBadge">等待即時資料</span> <small id="timestamp"></small></div><div class="row"><button id="live">重新同步</button></div></header><nav class="tabs" id="regionTabs"><button class="active" data-region="trtc">大臺北捷運</button><button data-region="north">中運量車站</button><button data-region="ty">桃園</button><button data-region="tc">台中</button><button data-region="kh">高雄</button></nav><main id="v1More" class="panel hidden"><h2>更多／設定</h2><div id="v1Settings"></div><div class="row"><button id="v1Rail">雙向路線圖</button><button id="v1Roster">未定位列車</button></div><p class="muted">v2.2.5 · 位置與速度為模型推估，非 GPS。</p></main><section id="v1SearchStations" class="panel hidden"><h2>搜尋車站</h2><input id="v1StationQuery" placeholder="站名或代碼"><div id="v1StationMatches"></div></section><section id="v1RegionalNotice" class="panel hidden">此系統目前僅提供來源動態與車站看板，尚未建立精細地圖定位。<button id="v1RegionalSearch">查看列車</button></section><div id="coreArea"><nav class="tabs" id="tabs"></nav><section class="panel summary" id="v1Stats"><div class="tile dark"><small style="color:#eee">列車識別數</small><div class="big" id="count">0</div><small style="color:#ddd" id="countInfo"></small></div><div class="tile"><small>上下行分佈</small><div class="big" id="dirs">—</div><small>上行 / 下行</small></div><div class="tile"><small>各車型出車比例</small><div id="types" class="row" style="margin-top:8px"></div></div></section><section class="panel" id="v1CorePanel"><div class="row spread" id="v1StatusRow"><div class="switch" id="switch"><button data-view="map" class="active">即時地圖</button><button data-view="rail">雙向路線圖</button><button data-view="list">在線動態</button><button data-view="roster">未定位列車</button><button data-view="platform">月台倒數</button></div><small id="status"></small></div><div class="row" id="v1Filter" style="margin-top:12px"><input id="search" placeholder="搜尋車次、車組、車型、站名"><select id="direction"><option value="">所有方向</option><option>UP</option><option>DOWN</option></select></div><div class="row" id="v1Day" style="margin-top:8px"><select id="ttDay" aria-label="營運日"><option value="auto">班表：自動平假日</option><option value="weekday">平日</option><option value="sat">週六</option><option value="holiday">週日／國定假日</option></select><small id="ttSummary">班表尚未配對</small></div><div id="mapView" style="margin-top:12px"><div class="mapwrap"><div id="map"></div><svg id="fallback" aria-label="地理軌道路網"></svg><div class="maptools"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="fit">全圖</button><button id="follow">跟隨</button></div></div><div id="detail" class="detail">點選地圖上的列車查看詳細資訊。</div><div id="fullTimeline" class="detail hidden"></div></div><div id="railView" class="hidden" style="margin-top:12px"></div><div id="listView" class="hidden" style="margin-top:12px"></div><div id="rosterView" class="hidden" style="margin-top:12px"></div><div id="platformView" class="hidden" style="margin-top:12px"><div class="row"><select id="platformStation"></select><select id="platformDirection"><option value="">雙向</option><option value="UP">上行</option><option value="DOWN">下行</option></select></div><div class="v112BoardControls"><div class="switch" id="v112BoardScope" role="group" aria-label="車站時刻表範圍"><button class="active" data-board-scope="upcoming" aria-pressed="true">接下來</button><button data-board-scope="all" aria-pressed="false">全天班表</button></div><small id="v112BoardDay"></small></div><div id="platformRows"></div></div></section></div><section class="panel hidden" id="regionalArea"><div class="row spread"><h2 id="regionTitle" style="margin:0;font-size:19px"></h2><button id="regionRefresh">重新整理</button></div><p class="muted" id="regionHealth" aria-live="polite"></p><nav class="tabs" id="regionalLines"></nav><div class="row"><input id="regionalSearch" placeholder="搜尋車次、編組、車站"><select id="regionalDir"><option value="">雙向</option><option>UP</option><option>DOWN</option></select></div><div class="row" style="margin-top:10px"><button id="regionTrainTab" class="active">列車動態</button><button id="regionBoardTab">月台倒數</button><small id="regionalCount"></small></div><div id="regionalTrains" style="margin-top:12px"></div><div id="regionalBoard" class="hidden" style="margin-top:12px"><div class="row"><select id="regionalStation" aria-label="選擇車站"></select></div><div id="regionalBoardRows"></div></div><div id="regionalDetail" class="detail hidden"></div><p class="foot">其他系統先展示來源提供的區間、車次、編組與 ETA；沒有實測座標、速度或倒數時不自行填入。文湖線無車次倒數與擁擠度編組分開顯示。資料超過45秒標記延遲，不以舊資料倒數。</p></section><div class="foot" id="v1Foot">高運量四線物理定位＋全臺其他系統資料看板。TDX 2026-10-03 v41 靜態班表重建，非即時班表；不修改定位及官方倒數。麥臭魚原始 TrackInfo（15秒輪詢）、CarWeight、北捷官方2026-08-30站間行駛／停站秒數、國土測繪中心線型及站點。反向行駛時間沿用 CSV 單方向資料，非實測；超高暫設60 mm、超高不足60 mm，最高80 km/h、加減速度1 m/s²。地圖位置與速度是模型推估，非 GPS。線上底圖 © OpenStreetMap contributors。未驗證 API 網路連通與授權。</div></div><nav id="v1Nav" aria-label="主要功能"><button data-page="map" class="active"><span>⌖</span>地圖</button><button data-page="station"><span>▤</span>車站</button><button data-page="search"><span>⌕</span>搜尋</button><button data-page="more"><span>⚙</span>更多</button></nav><section id="v1DetailPage" class="hidden" aria-label="列車詳情"><div class="v1DetailHeader"><button id="v1Back">‹ 返回</button><b>列車詳情</b><button id="v1Track">地圖追蹤</button></div><div id="v1DetailContent"></div></section><script id="network" type="application/json">
+</style></head><body><div class="container"><header><div><h1>列車即時追蹤系統 <small style="font-size:11px;font-weight:500">v2.2.6</small></h1><span class="badge" id="modeBadge">等待即時資料</span> <small id="timestamp"></small></div><div class="row"><button id="live">重新同步</button></div></header><nav class="tabs" id="regionTabs"><button class="active" data-region="trtc">大臺北捷運</button><button data-region="north">中運量車站</button><button data-region="ty">桃園</button><button data-region="tc">台中</button><button data-region="kh">高雄</button></nav><main id="v1More" class="panel hidden"><h2>更多／設定</h2><div id="v1Settings"></div><div class="row"><button id="v1Rail">雙向路線圖</button><button id="v1Roster">未定位列車</button></div><p class="muted">v2.2.6 · 位置與速度為模型推估，非 GPS。</p></main><section id="v1SearchStations" class="panel hidden"><h2>搜尋車站</h2><input id="v1StationQuery" placeholder="站名或代碼"><div id="v1StationMatches"></div></section><section id="v1RegionalNotice" class="panel hidden">此系統目前僅提供來源動態與車站看板，尚未建立精細地圖定位。<button id="v1RegionalSearch">查看列車</button></section><div id="coreArea"><nav class="tabs" id="tabs"></nav><section class="panel summary" id="v1Stats"><div class="tile dark"><small style="color:#eee">列車識別數</small><div class="big" id="count">0</div><small style="color:#ddd" id="countInfo"></small></div><div class="tile"><small>上下行分佈</small><div class="big" id="dirs">—</div><small>上行 / 下行</small></div><div class="tile"><small>各車型出車比例</small><div id="types" class="row" style="margin-top:8px"></div></div></section><section class="panel" id="v1CorePanel"><div class="row spread" id="v1StatusRow"><div class="switch" id="switch"><button data-view="map" class="active">即時地圖</button><button data-view="rail">雙向路線圖</button><button data-view="list">在線動態</button><button data-view="roster">未定位列車</button><button data-view="platform">月台倒數</button></div><small id="status"></small></div><div class="row" id="v1Filter" style="margin-top:12px"><input id="search" placeholder="搜尋車次、車組、車型、站名"><select id="direction"><option value="">所有方向</option><option>UP</option><option>DOWN</option></select></div><div class="row" id="v1Day" style="margin-top:8px"><select id="ttDay" aria-label="營運日"><option value="auto">班表：自動平假日</option><option value="weekday">平日</option><option value="sat">週六</option><option value="holiday">週日／國定假日</option></select><small id="ttSummary">班表尚未配對</small></div><div id="mapView" style="margin-top:12px"><div class="mapwrap"><div id="map"></div><svg id="fallback" aria-label="地理軌道路網"></svg><div class="maptools"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="fit">全圖</button><button id="follow">跟隨</button></div></div><div id="detail" class="detail">點選地圖上的列車查看詳細資訊。</div><div id="fullTimeline" class="detail hidden"></div></div><div id="railView" class="hidden" style="margin-top:12px"></div><div id="listView" class="hidden" style="margin-top:12px"></div><div id="rosterView" class="hidden" style="margin-top:12px"></div><div id="platformView" class="hidden" style="margin-top:12px"><div class="row"><select id="platformStation"></select><select id="platformDirection"><option value="">雙向</option><option value="UP">上行</option><option value="DOWN">下行</option></select></div><div class="v112BoardControls"><div class="switch" id="v112BoardScope" role="group" aria-label="車站時刻表範圍"><button class="active" data-board-scope="upcoming" aria-pressed="true">接下來</button><button data-board-scope="all" aria-pressed="false">全天班表</button></div><small id="v112BoardDay"></small></div><div id="platformRows"></div></div></section></div><section class="panel hidden" id="regionalArea"><div class="row spread"><h2 id="regionTitle" style="margin:0;font-size:19px"></h2><button id="regionRefresh">重新整理</button></div><p class="muted" id="regionHealth" aria-live="polite"></p><nav class="tabs" id="regionalLines"></nav><div class="row"><input id="regionalSearch" placeholder="搜尋車次、編組、車站"><select id="regionalDir"><option value="">雙向</option><option>UP</option><option>DOWN</option></select></div><div class="row" style="margin-top:10px"><button id="regionTrainTab" class="active">列車動態</button><button id="regionBoardTab">月台倒數</button><small id="regionalCount"></small></div><div id="regionalTrains" style="margin-top:12px"></div><div id="regionalBoard" class="hidden" style="margin-top:12px"><div class="row"><select id="regionalStation" aria-label="選擇車站"></select></div><div id="regionalBoardRows"></div></div><div id="regionalDetail" class="detail hidden"></div><p class="foot">其他系統先展示來源提供的區間、車次、編組與 ETA；沒有實測座標、速度或倒數時不自行填入。文湖線無車次倒數與擁擠度編組分開顯示。資料超過45秒標記延遲，不以舊資料倒數。</p></section><div class="foot" id="v1Foot">高運量四線物理定位＋全臺其他系統資料看板。TDX 2026-10-03 v41 靜態班表重建，非即時班表；不修改定位及官方倒數。麥臭魚原始 TrackInfo（15秒輪詢）、CarWeight、北捷官方2026-08-30站間行駛／停站秒數、國土測繪中心線型及站點。反向行駛時間沿用 CSV 單方向資料，非實測；超高暫設60 mm、超高不足60 mm，最高80 km/h、加減速度1 m/s²。地圖位置與速度是模型推估，非 GPS。線上底圖 © OpenStreetMap contributors。未驗證 API 網路連通與授權。</div></div><nav id="v1Nav" aria-label="主要功能"><button data-page="map" class="active"><span>⌖</span>地圖</button><button data-page="station"><span>▤</span>車站</button><button data-page="search"><span>⌕</span>搜尋</button><button data-page="more"><span>⚙</span>更多</button></nav><section id="v1DetailPage" class="hidden" aria-label="列車詳情"><div class="v1DetailHeader"><button id="v1Back">‹ 返回</button><b>列車詳情</b><button id="v1Track">地圖追蹤</button></div><div id="v1DetailContent"></div></section><script id="network" type="application/json">
 {
   "stations": {
     "O50": {
@@ -193408,8 +193408,9 @@ function ingestRaw(raw, { rebase = false, serverTracking = null, serverSummary =
             }
             continue;
         }
-        if (old && history.has(k) && (!rebase || old._holdOrigin || old.direction !== t.direction || authoritative))
+        if (old && (!rebase || old._holdOrigin || old.direction !== t.direction || authoritative))
             guarded222("carry:"+k,()=>carryDisplay(old,t,now));
+        if(!t._accepted226){t._accepted226={};for(const o of t.observations||[])if(Number.isFinite(o.sec))t._accepted226[o.id]=acceptCountdown226(null,o.sec,o.ts,now);}
         fresh.push(t);
         seen.add(k);
     }
@@ -193713,7 +193714,7 @@ function samplePhase(t, x) { let p = phase(t.route, x), z = { p, ll: D.stations[
 } let dt = f.t[hi] - f.t[lo], a = dt > 0 ? (u - f.t[lo]) / dt : 0, i = rev ? seg.coords.length - 1 - lo : lo, k = rev ? seg.coords.length - 1 - hi : hi; let v0 = f.v[lo], v1 = f.v[hi], distFrac = v0 + v1 > 0 ? (2 * v0 * a + (v1 - v0) * a * a) / (v0 + v1) : a; z.ll = seg.coords[i].map((v, j) => v + distFrac * (seg.coords[k][j] - v)); z.fit = f.fit; z.hasMotion = true; z.motion = f.mode; z.environment = f.environment; z.peak = f.peak; z.baseSpeed = (f.v[lo] + a * (f.v[hi] - f.v[lo])); let cap = f.curveCaps; z.limit = Math.min(80, cap[lo] + distFrac * (cap[hi] - cap[lo])); z.distance = seg.distance; let ss = f.curveS; z.progress = ss.at(-1) > 0 ? (ss[lo] + distFrac * (ss[hi] - ss[lo])) / ss.at(-1) : 1 - p.remaining / p.run; z.modelTime = total; z.mass = f.mass; return z; }
 function motionRate222(baseSpeed,remaining,requested,limit=80){
     if(!Number.isFinite(baseSpeed)||!Number.isFinite(remaining)||baseSpeed<=25||remaining<=25)return 1;
-    const target=Number.isFinite(requested)?Math.max(.92,Math.min(1.08,requested)):1;
+    const target=Number.isFinite(requested)?Math.max(.85,Math.min(1.15,requested)):1;
     const gate=Math.min(1,(baseSpeed-25)/10,(remaining-25)/10);
     const rate=1+(target-1)*gate;
     return rate>1&&Number.isFinite(limit)?Math.min(rate,Math.max(1,limit/baseSpeed)):rate;
@@ -193721,14 +193722,40 @@ function motionRate222(baseSpeed,remaining,requested,limit=80){
 function highMotionRate222(sample,rate){
     return motionRate222(sample.baseSpeed,sample.p.remaining*sample.modelTime/sample.p.run,rate,sample.limit);
 }
-function carryDisplay(old, t, now) {
-    // Fresh accepted observations replace the display anchor immediately.
-    delete t._pending;
-    delete t._massLock;
-    delete t._fallback;
-    const at = Math.min(now, t._time + 45000);
-    const x = rawAxis(t, at);
-    t._display = {x, last: at, rate: 1, votes: 0};
+// Preserve the accepted countdown epoch, not the polling epoch.
+function acceptCountdown226(old, sec, ts, now){
+    if(!Number.isFinite(sec)||sec<0||!Number.isFinite(ts)||ts>now+5000)return old;
+    const at=ts+sec*1000;
+    if(!old)return {sec,ts,at};
+    if(ts<=old.ts||sec===old.sec)return old;
+    const error=(at-old.at)/1000;
+    if(Math.abs(error)<=2)return {...old,sec,ts};
+    if(Math.abs(error)>=20){
+        if(!old.pending||Math.abs(at-old.pending.at)>5000)return {...old,pending:{at,ts,sec}};
+        if(ts<=old.pending.ts||sec===old.pending.sec)return old;
+    }
+    return {sec,ts,at};
+}
+function carryDisplay(old,t,now){
+    delete t._pending;delete t._fallback;
+    const at=Math.min(now,t._time+45000);
+    const same=old?.route?.name===t.route?.name&&old?.direction===t.direction&&old?.destId===t.destId&&(!old?.journeyId||!t.journeyId||old.journeyId===t.journeyId);
+    if(same&&old.observations){
+        const accepted={...(old._accepted226||{})};
+        for(const o of old.observations)if(Number.isFinite(o.sec)&&!accepted[o.id])accepted[o.id]=acceptCountdown226(null,o.sec,o.ts,now);
+        for(const o of t.observations||[])if(Number.isFinite(o.sec)&&!o.minuteETA&&!o.derived)accepted[o.id]=acceptCountdown226(accepted[o.id],o.sec,o.ts,now);
+        t._accepted226=accepted;
+        const prior=old._display?advanceDisplay(old,now):null;
+        if(prior){
+            const p=phase(t.route,prior.x), id=p.b||p.next, eta=accepted[id];
+            const target=eta?t.route.arr[t.route.ids.indexOf(id)]-(eta.at-now)/1000:prior.x;
+            const error=target-prior.x;
+            t._display={...prior,last:at,rate:Math.abs(error)<=2?1:Math.max(.85,Math.min(1.15,1+error/60))};
+            t._massLock=old._massLock||(!p.station?{a:p.a,b:p.b,mass:old.weight?.mass||t.weight?.mass}:null);
+            return;
+        }
+    }
+    t._display={x:rawAxis(t,at),last:at,rate:1,votes:0};
 }
 function advanceDisplay(t, now) {
     const until = Math.min(now, t._time + 45000);
@@ -193739,7 +193766,7 @@ function advanceDisplay(t, now) {
     const d = t._display;
     if (until <= d.last) return d;
     while (d.last < until - 0.01) {
-        const dt = Math.min(0.5, (until - d.last) / 1000);
+        const dt = Math.min(0.1, (until - d.last) / 1000);
         const time = d.last + dt * 1000;
         const sample = samplePhase(t, d.x);
         const p = sample.p;
@@ -193748,9 +193775,9 @@ function advanceDisplay(t, now) {
             if (i < t.route.ids.length - 1) {
                 const dep = t.route.arr[i + 1] - t.route.times[p.station + '>' + t.route.ids[i+1]];
                 const authorised = i !== 0 || (!t._holdOrigin && (!t._departAt || time >= t._departAt));
-                if (authorised && (i === 0 || rawAxis(t, time) >= dep || d.x < dep - 0.001)) {
+                if (authorised) {
                     d.x = Math.min(dep, d.x + dt);
-                    if (d.x >= dep - 0.001 && i !== 0 && rawAxis(t, time) < dep) d.x = dep - 0.001;
+                    
                 }
             }
         } else if (sample.hasMotion && sample.modelTime > 0) {
@@ -194044,7 +194071,7 @@ window.addEventListener('pageshow', e => resumeLive('pageshow', e.persisted ? Ma
 window.addEventListener('focus', () => resumeLive('focus'));
 window.addEventListener('online', () => resumeLive('online'));
 $('live').onclick = () => { fetchLive({ resume: true }); };
-setInterval(() => fetchLive(), 15000);
+setInterval(() => fetchLive(), 1000);
 $('platformStation').onchange = $('platformDirection').onchange = renderPlatform;
 function frame(t){
     try{
@@ -194142,7 +194169,7 @@ function anonCalls() { let out = []; for (let a of fusion.raw?.getTrackInfo || [
 function extAge(ts) { return Number.isFinite(ts) ? Math.max(0, (extClock() - ts) / 1000) : Infinity; }
 function extCountdown(c) { if(c.minuteETA)return extAge(c.ts)>45?'資料延遲':c.minuteETA==='*'?'時間未提供':'約 '+c.minuteETA; let age = extAge(c.ts, c.anonymous === true); if (age > 45)
     return '資料延遲'; if (c.sec == null)
-    return c.raw === '列車進站' && age <= 15 ? '列車進站' : c.raw && c.raw !== '列車進站' ? c.raw : '—'; let left = Math.ceil(c.sec - age); return left < 0 ? '預測已過期' : left === 0 ? '預計抵達' : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
+    return c.raw === '列車進站' && age <= 15 ? '列車進站' : c.raw && c.raw !== '列車進站' ? c.raw : '—'; let left = Math.ceil(c.sec - age); return left <= 0 ? '即將進站' : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
 function extTimeText(ts) { return Number.isFinite(ts) ? fmt(ts) : '時間未知'; }
 function extFiltered() { let q = $('regionalSearch').value.trim().toLowerCase(), dir = $('regionalDir').value; return normalizedRegion(fusion.region).filter(t => (fusion.line === 'ALL' || t.line === fusion.line) && (!dir || t.direction === dir) && (!q || [t.no, t.consist, t.place, t.destination, t.line, t.status].join(' ').toLowerCase().includes(q))); }
 function regionalCallRows(t) { return t.calls.length ? t.calls.map(c => `<div class="boardentry"><span>${esc(c.name)}<small>${esc(c.note || '來源預測')}</small></span><b>${esc(extCountdown(c))}</b></div>`).join('') : '<p class="muted">來源未提供可確認的逐站 ETA。</p>'; }
@@ -194174,8 +194201,7 @@ async function fetchRegion(r = fusion.region) {
     let c = new AbortController(), timer = setTimeout(() => c.abort(), 10000);
     try {
         let res = await fetch(r === 'north' ? '/api/north-snapshot' : extSources[r], { cache: 'no-store', signal: c.signal });
-        if (r === 'north' && !res.ok)
-            res = await fetch(extSources[r], { cache: 'no-store', signal: c.signal });
+        
         if (!res.ok)
             throw Error('HTTP ' + res.status);
         let j = await res.json();
@@ -194324,13 +194350,13 @@ setInterval(() => { if (document.hidden)
 else if (document.activeElement !== $('regionalStation'))
     renderRegion(); }, 1000);
 setInterval(() => { if (fusion.region !== 'trtc')
-    fetchRegion(); }, 15000);
+    if(fusion.region==='north'||Date.now()%15000<1000)fetchRegion(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && fusion.region !== 'trtc')
     fetchRegion(); });
 window.addEventListener('online', () => { if (fusion.region !== 'trtc')
     fetchRegion(); });
 // Railway Live v1.4 — single-file frontend, compatible with the deployed worker API.
-const V1_VERSION = '2.2.5';
+const V1_VERSION = '2.2.6';
 let v1Page = 'map', v1DetailOpen = false, v1Return = 'map', v1Raw = null, v1DetailKey = '', v1LastDetailHtml = '', v1Events = [], v1EventJourney = '', v1HistoryToken = 0, v1HistAt = 0;
 const v1PlanCache = new Map();
 const v1Delta = d => !Number.isFinite(d) ? null : Math.abs(d) <= 30 ? 0 : Math.sign(d) * Math.max(1, Math.floor(Math.abs(d) / 60 + .5));
@@ -194406,6 +194432,8 @@ function v1Prediction(t, id, now) {
     let r = t.route, i = r.ids.indexOf(id);
     if (i < 0 || i === 0)
         return null;
+    let saved=t._accepted226?.[id];
+    if(saved&&now-saved.ts<=120000)return {at:Math.max(now,saved.at),source:"原始倒數",enter:saved.at<=now};
     if (t._fallback || now - t._time > 45000) {
         if (!t._fallback)
             ensureFallback(t, t._time + 45000);
@@ -194465,7 +194493,8 @@ function v1DirectRows(st, now) {
         let dirs = [...new Set(possible.filter(a => a.l === l && a.id === st).map(a => a.dir))], dir = dirs.length === 1 ? dirs[0] : '';
         if (no)
             named.add(no);
-        let at = sec === null ? null : ts + sec * 1000;
+        let saved=records.find(t=>t.trainNo===no&&t.line===l)?._accepted226?.[st];
+        let at = sec === null ? null : saved&&now-saved.ts<=120000?Math.max(now,saved.at):ts + sec * 1000;
         if (sec === null && now - ts > 15000 || at != null && at < now)
             continue;
         let dedup = [no, o.StationName, o.DestinationName, ts, o.CountDown].join('|');
@@ -194477,7 +194506,7 @@ function v1DirectRows(st, now) {
             const matches=records.filter(t=>t.line===l&&t.observations.some(a=>a.anonymous&&a.id===st&&a.ts===ts&&a.sec===sec&&norm(t.destination)===norm(o.DestinationName)));
             if(matches.length===1){t=matches[0];no=t.trainNo;dir=t.direction;named.add(no);}
         }
-        rows.push({ no, dir, dest: o.DestinationName, t, at, enter: sec === null, source: '原始倒數' + (!no ? ' · 無車次' : !t ? ' · 尚未定位' : '') });
+        rows.push({ no, dir, dest: o.DestinationName, t, at, enter: sec === null || !!saved&&saved.at<=now, source: '原始倒數' + (!no ? ' · 無車次' : !t ? ' · 尚未定位' : '') });
     }
     return { rows, named };
 }
@@ -194725,7 +194754,7 @@ function v1RenderDetail() {
         return;
     }
     let now = clock(), p = visible().some(a => key(a) === key(t)) ? (positions.get(key(t)) || compute(t, now)) : compute(t, now), phaseNow = phase(t.route, p.axis), nextPrediction = v1Prediction(t, phaseNow.next || phaseNow.b, now), delay = v1TrainDelay(t, now), display = Number.isFinite(delay) ? v11DelayLabel(delay) : t.schedule?.extraCandidate ? '疑似加班車' : '—';
-    const html=sharedSummary223({line:t.line,no:t.trainNo,type:t.carType,dest:p.displayDestination||t.destination,consist:t.consist,speed:p.speed,next:p.next,eta:nextPrediction?.enter?'進站':nextPrediction?.at!=null?v1Countdown(Math.ceil((nextPrediction.at-now)/1000)):p.eta==null?'—':v1Countdown(Math.ceil(p.eta)),etaSource:nextPrediction?.source,delay,label:display,position:p.state,ts:t._time,loads:t.loads,note:t.schedule?.reason});
+    const html=sharedSummary223({line:t.line,no:t.trainNo,type:t.carType,dest:p.displayDestination||t.destination,consist:t.consist,speed:p.speed,next:p.next,eta:nextPrediction?.enter?'即將進站':nextPrediction?.at!=null?v1Countdown(Math.ceil((nextPrediction.at-now)/1000)):p.eta==null?'—':v1Countdown(Math.ceil(p.eta)),etaSource:nextPrediction?.source,delay,label:display,position:p.state,ts:t._time,loads:t.loads,note:t.schedule?.reason});
     sharedDetail223(html,v1Timeline(t,p,now),t.route.ids,v11Progress(t,p),delay,display);
     if (mode === 'live' && t.journeyId && (v11HistoryKey !== [key(t), t.journeyId].join('|') || now - v1HistAt > 15000)) {
         v1HistAt = now;
@@ -194901,7 +194930,7 @@ function circularProfile(from, to) {
     const coast = points.reduce((d, p) => p[3] < 170 ? Math.max(d, p[0]) : d, length * .65);
     const nominal = railFit(plan, null, coast);
     yBase.set(key, nominal.t.at(-1));
-    const samples = ySamples(key).map(o => o.sec).filter(x => x >= nominal.t.at(-1) * .65 && x <= nominal.t.at(-1) * 1.6).sort((a, b) => a - b);
+    const samples = [];
     const n = samples.length, idx = Math.min(+from.slice(1), +to.slice(1)) - 7, scheduled = yRuntime[+from.slice(1) < +to.slice(1) ? 'UP' : 'DOWN'][idx], target = n >= 3 ? (samples[(n - 1) >> 1] + samples[n >> 1]) / 2 : scheduled;
     let chosen=plan,lateral=m.lateral,chosenCaps=caps;
     if(target){
@@ -194983,7 +195012,7 @@ function circularTrack(train) {
         record.etaTs = null;
         record.entered = null;
         if (sameJourney && gap <= circularModel.freshness) {
-            const at = Math.round((previous.time + train.ts) / 2);
+            const at = train.ts;
             if (previous.position.kind === 'station' && position.kind === 'segment' && previous.position.station === position.from) {
                 record.entered = at;
                 record.departureGap = gap;
@@ -194991,7 +195020,7 @@ function circularTrack(train) {
                 record.departures = { ...record.departures, [position.from]: record.departures[position.from] ?? at };
             }
             if (previous.position.kind === 'segment' && position.kind === 'station' && previous.position.station === position.station) {
-                learnY(previous, at, gap);
+                // No historical learning.
                 record.arrivals = { ...record.arrivals, [position.station]: record.arrivals[position.station] ?? at };
             }
         }
@@ -195479,29 +195508,10 @@ function yBlockHistory(key) {
 }
 function v20ApplyYETA(record, train) {
     record.track = train.track ?? null;
-    const c = train.calls?.find(c => c.officialY && c.station === record.position.station);
-    if (c && record.position.kind === 'segment' && c.ts >= (record.etaTs || 0)) {
-        record.etaAt = c.ts + c.sec * 1000;
-        record.etaTs = c.ts;
-        const k = yBlockKey(record), p = k ? activeY(record) : null;
-        const left = (record.etaAt - train.ts) / 1000;
-        if (p && Math.abs(c.ts - train.ts) <= 15e3 && left >= 0 && left <= p.runtime) {
-            const history = yBlockHistory(k), q = circularSample(p, p.runtime - left);
-            if (!history.some(o => o.at === train.ts)) {
-                history.push({ at: train.ts, progress: q.progress });
-                if (history.length > 24)
-                    history.shift();
-                try {
-                    localStorage.setItem('rail.y20.blocks.' + k, JSON.stringify(history));
-                }
-                catch { }
-            }
-        }
-    }
-    else if (!c && fusion.northOfficial?.eta?.at > record.etaTs) {
-        record.etaAt = null;
-        record.etaTs = null;
-    }
+    const c=train.calls?.find(c=>c.officialY&&!c.derived&&c.station===record.position.station);
+    if(record.position.kind!=='segment')return;
+    if(record.etaStation!==record.position.station){record.etaAccepted=null;record.etaStation=record.position.station;}
+    if(c){const v=acceptCountdown226(record.etaAccepted,c.sec,c.ts,Date.now());if(v){record.etaAccepted=v;record.etaAt=v.at;record.etaTs=v.ts;}}
 }
 function v20ValidETA(r, now) { return Number.isFinite(r.etaAt) && now - r.etaTs <= 45000 && r.etaAt >= now; }
 function v20BlockTime(r, p) {
@@ -195526,7 +195536,7 @@ function v20YElapsed(r, p, now) {
         return Math.max(0, p.runtime - (r.etaAt - now) / 1000);
     if (r.entered != null)
         return Math.max(0, (now - r.entered) / 1000);
-    const t = v20BlockTime(r, p);
+    const t = null;
     return t == null ? p.runtime / 2 : Math.min(p.runtime, Math.max(0, t + (now - r.time) / 1000));
 }
 // Explicit BR physics; no invented distance or curve radius when geometry is absent.
@@ -195760,6 +195770,12 @@ parseRaw = function(raw) {
 };
 // BR official observations are station/interval evidence, not exact coordinates.
 const brSlotHistory = new Map();
+const brObservedRuns = new Map();
+const brObservedDwells = new Map();
+function brLearn(map,key,value,nominal){
+    if(!Number.isFinite(value)||value<nominal*.5||value>nominal*2)return;
+    const old=map.get(key);map.set(key,old==null?value:old*.8+value*.2);
+}
 const north20 = v20North;
 function brConsistKey(v) {
     return String(v||'').split('/').map(x=>String(Number(x))).sort((a,b)=>+a-+b).join('/');
@@ -195781,26 +195797,32 @@ v20North = function(items) {
         const direction = a.direction;
         const from = a.from, to = a.to;
         const old = brSlotHistory.get(id);
-        let entered = old?.from===from && old?.to===to && old?.direction===direction ? old.entered : source.sourceAt;
-        if (old && old.ts===source.sourceAt) entered=old.entered;
+        const same=old?.from===from && old?.to===to && old?.direction===direction;
+        if(old && source.sourceAt<old.ts)continue;
+        const transition=old && !same && source.sourceAt>old.ts && source.sourceAt-old.ts<=30000 && old.direction===direction;
+        const adjacent=transition && ((!old.to&&to&&old.from===from)||(old.to&&!to&&old.to===from));
+        let entered=same?old.entered:source.sourceAt;
+        const anchored=same?old.anchored:!!adjacent;
+        
         const t = {id:'BR:'+id,line:'BR',no:'',consist:a.consist,direction,destination:a.destination||(direction==='UP'?'南港展覽館':'動物園'),
             place:to?brName(from)+' → '+brName(to):brName(from),stationId:from,
             status:(Date.now()-source.sourceAt>45000?'資料逾時 · ':'')+(to?'官方站間區段':'官方車站區段（不代表已停穩）'),ts:source.sourceAt,loads:crowd?.loads,
             carType:crowd?.carType||(+id.split('/')[0]>=100?'APM256（推定）':'VAL256（推定）'),calls:[],
-            _brSlot:{from,to,entered,ts:source.sourceAt},_cornerEta:a.eta||null,oos:false};
-        brSlotHistory.set(id,{from,to,direction,entered,ts:source.sourceAt});
+            _brSlot:{from,to,entered,anchored,ts:source.sourceAt},_cornerEta:a.eta||null,oos:false};
+        brSlotHistory.set(id,{from,to,direction,entered,anchored,ts:source.sourceAt});
         br.push(t);
     }
-    for (const c of anon) {
-        const candidates=br.filter(t=>t.direction===c.direction && t._brSlot.to===c.station);
-        if(candidates.length!==1 || br.some(t=>t.direction===c.direction && !t._brSlot.to && t.stationId===c.station)) continue;
-        const t=candidates[0];
-        const runtime=brRun[Math.min(+t.stationId.slice(2),+c.station.slice(2))-1];
-        if(!t.calls.length && anon.filter(v=>v.station===c.station&&v.direction===c.direction).length===1 &&
-            c.ts+c.sec*1000>=Date.now()-1000 && c.sec<=runtime+15 &&
-            (!Number.isFinite(t._cornerEta?.minAt)||t._cornerEta.station!==c.station||
-                (c.ts+c.sec*1000>=t._cornerEta.minAt&&c.ts+c.sec*1000<=t._cornerEta.maxAt)))
-            t.calls.push({...c,runtime,note:'官方區段＋匿名倒數唯一候選'});
+    for(const station of new Set(anon.map(c=>c.station)))for(const direction of ['UP','DOWN']){
+        const calls=anon.filter(c=>c.station===station&&c.direction===direction&&Number.isFinite(c.ts)&&c.ts<=Date.now()+5000&&c.ts+c.sec*1000>=Date.now()-1000).sort((a,b)=>a.ts+a.sec*1000-b.ts-b.sec*1000);
+        const unique=calls.filter((c,i)=>!i||Math.abs(c.ts+c.sec*1000-calls[i-1].ts-calls[i-1].sec*1000)>2000);
+        const candidates=br.filter(t=>t.direction===direction&&t._brSlot.to===station).sort((a,b)=>a._brSlot.entered-b._brSlot.entered);
+        if(!candidates.length||unique.length<candidates.length)continue;
+        if(br.some(t=>t.direction===direction&&!t._brSlot.to&&t.stationId===station))continue; // ambiguous arrival versus next train
+        if(unique.length!==candidates.length)continue;
+        if(candidates.length>1&&(!candidates.every(t=>t._brSlot.anchored)||candidates.some((t,i)=>i&&t._brSlot.entered===candidates[i-1]._brSlot.entered)))continue;
+        const pairs=candidates.map((t,i)=>({t,c:unique[i],runtime:brRun[Math.min(+t.stationId.slice(2),+station.slice(2))-1]}));
+        if(pairs.some(({t,c,runtime})=>c.ts+c.sec*1000-t.ts> (runtime+20)*1000||c.ts+c.sec*1000<t.ts-5000||Math.abs(c.ts-t.ts)>45000))continue;
+        for(const {t,c,runtime} of pairs)t.calls.push({...c,runtime,note:'官方區段＋列車順序倒數配對'});
     }
     for(const t of br){
         for(const [station, source] of Object.entries(fusion.northOfficial?.brStations||{})){
@@ -195842,11 +195864,11 @@ function regionalSample222(state){
 }
 function regionalAdvance221(old,now){
     if(!old?.profile)return;
-    const until=Math.min(now,old.ts+45000);
+    const until=Math.min(now,old.ts+120000);
     if(until<=old.last)return;
     // Integrate in small steps so the speed displayed uses the same clock as the marker.
     while(old.last<until-.01&&old.elapsed<old.profile.runtime){
-        const dt=Math.min(.25,(until-old.last)/1000);
+        const dt=Math.min(.1,(until-old.last)/1000);
         old.elapsed=Math.min(old.profile.runtime,old.elapsed+dt*regionalRate222(old.profile,old.elapsed,old.rate));
         old.last+=dt*1000;
     }
@@ -195857,25 +195879,52 @@ function regionalState222(old){
 }
 function regionalFresh222(old,ts,now){
     // After a source gap, resume from the frozen position, not by integrating the missing wall time.
-    if(ts>old.ts&&now>old.ts+45000)old.last=Math.max(old.last,now);
+    if(ts>old.ts&&now>old.ts+120000)old.last=Math.max(old.last,now);
     old.ts=Math.max(old.ts,ts);
 }
-function regionalElapsed22(id, from, to, direction, ts, now, profile, target) {
+function regionalElapsed22(id, from, to, direction, ts, now, profile, target, anchor=null) {
     const k=direction+'|'+from+'>'+to;
     let old=regionalTracks22.get(id);
-    if(old && ts<old.ts)return old.profile?regionalState222(old):null;
-    if(!old || old.key!==k || ts>old.ts || (ts===old.ts && target!==old.target)){
-        const age=Math.max(0,Math.min(45,(now-ts)/1000));
-        old={key:k,direction,ts,target,elapsed:Math.max(0,Math.min(profile.runtime,target+age)),last:Math.min(now,ts+45000),profile,station:null,from,to,rate:1};
+    if(old&&ts<old.ts)return old.profile?regionalState222(old):null;
+    if(!old||old.key!==k){
+        const initial=old?.station===from&&old.direction===direction?0:target;
+        old={key:k,direction,ts,elapsed:Math.max(0,Math.min(profile.runtime,initial)),last:ts,profile,from,to,rate:1,anchor:null};
         regionalTracks22.set(id,old);
-    }else regionalAdvance221(old,now);
+    }else{regionalAdvance221(old,now);regionalFresh222(old,ts,now);}
+    if(anchor&&anchor!==old.anchor){
+        const error=target+Math.max(0,(now-ts)/1000)-old.elapsed;
+        old.rate=Math.abs(error)<=2?1:Math.max(.85,Math.min(1.15,1+error/60));old.anchor=anchor;
+    }
+    regionalAdvance221(old,now);
     return regionalState222(old);
 }
 function regionalStation22(id,station,direction,ts,now){
     const old=regionalTracks22.get(id);
-    if(old && ts<old.ts && old.profile)return regionalSample222(regionalState222(old));
+    if(old && old.profile && (ts<old.ts || (old.direction===direction && old.from===station && old.to!==station))){regionalAdvance221(old,now);return regionalSample222(regionalState222(old));}
     if(!old||ts>=old.ts)regionalTracks22.set(id,{station,direction,ts,key:null,last:now});
     return null;
+}
+// BR-only state: low precision observations constrain rather than reset the clock.
+function brElapsed226(id,from,to,direction,ts,now,profile,target,anchor,minute,rate){
+    const key=direction+'|'+from+'>'+to;
+    let old=regionalTracks22.get(id);
+    if(old&&ts<old.ts)return old.profile?regionalState222(old):null;
+    if(!old||old.key!==key){
+        old={key,direction,ts,elapsed:target,last:ts,profile,from,to,rate,anchor:null};
+        regionalTracks22.set(id,old);
+    }else{
+        regionalAdvance221(old,Math.min(now,Math.max(old.last,ts)));
+        regionalFresh222(old,ts,Math.min(now,Math.max(old.last,ts)));
+        if(!old.anchor)old.rate=rate;
+    }
+    if(anchor&&anchor!==old.anchor){const error=target-old.elapsed;old.rate=Math.abs(error)<=2?1:Math.max(.85,Math.min(1.15,1+error/60));old.anchor=anchor;}
+    else if(!anchor&&minute&&old.last<=ts&&!old.anchor){
+        const lo=profile.runtime-(minute.maxAt-ts)/1000,hi=profile.runtime-(minute.minAt-ts)/1000;
+        if(hi>=0&&lo<=profile.runtime)old.rate=1;
+    }
+    old.elapsed=Math.max(0,Math.min(old.profile.runtime,old.elapsed));
+    regionalAdvance221(old,now);
+    return regionalState222(old);
 }
 brPosition = function(t,now=Date.now()) {
     const slot=t._brSlot;
@@ -195891,13 +195940,13 @@ brPosition = function(t,now=Date.now()) {
     const type=brType(t), mass=brWeight(t.loads).mass;
     const p=brProfile(from,to,type||'APM256',mass);
     if(!p)return null;
-    const c=t.calls.find(c=>Number.isFinite(c.sec)&&c.station===to);
+    const c=t.calls.find(c=>Number.isFinite(c.sec)&&!c.derived&&c.station===to);
     const minute=t.calls.find(c=>c.station===to&&Number.isFinite(c.minAt)&&Number.isFinite(c.maxAt));
-    let estimate=c ? p.runtime-(c.ts+c.sec*1000-ts)/1000 : Math.max(p.runtime*.35,(ts-entered)/1000);
-    if(!c&&minute){const min=p.runtime-(minute.maxAt-ts)/1000,max=p.runtime-(minute.minAt-ts)/1000;
-        if(max>=0&&min<=p.runtime)estimate=Math.max(0,Math.min(p.runtime,Math.max(min,Math.min(max,estimate))));
-    }
-    const state=regionalElapsed22(t.id,from,to,t.direction,ts,now,p,estimate);
+    const learned=null;
+    const rate=learned?Math.max(.8,Math.min(1.2,p.runtime/learned)):1;
+    let estimate=c ? p.runtime-(c.ts+c.sec*1000-ts)/1000 : Math.max(0,(ts-entered)/1000*rate);
+    const anchor=c?String(c.ts+c.sec*1000):null;
+    const state=brElapsed226(t.id,from,to,t.direction,ts,now,p,estimate,anchor,minute,rate);
     if(!state)return null;
     const q=regionalSample222(state);
     const stopped=state.elapsed>=state.profile.runtime;
@@ -195945,6 +195994,18 @@ const regionMarkers21=new Map(), regionalCache221=new Map(), brBaselines221=new 
 const regionalMiss221=new Map();
 const draw20=draw, mini22=v1Mini, select20=selectTrain, renderDetail20=v1RenderDetail, open20=v1Open;
 let regionalSelection22=null, regionalDetailKey221=null, regionalItemsAt22=0;
+const regionalCountdown226=new Map();
+function stableRegional226(t,now){
+    let old=regionalCountdown226.get(t.id);
+    if(!old||old.direction!==t.direction)old={direction:t.direction,calls:{}};
+    for(const c of t.calls||[])if(Number.isFinite(c.sec)){
+        const v=acceptCountdown226(old.calls[c.station]?.accepted,c.sec,c.ts,now);
+        if(v)old.calls[c.station]={...c,accepted:v};
+    }
+    const calls=Object.values(old.calls).filter(c=>now-c.accepted.ts<=120000&&c.accepted.at>=now-45000).map(c=>({...c,ts:c.accepted.at-c.accepted.sec*1000,sec:c.accepted.sec,acceptedAt:c.accepted.at}));
+    t.calls=[...calls,...(t.calls||[]).filter(c=>!calls.some(v=>v.station===c.station))];
+    regionalCountdown226.set(t.id,old);return t;
+}
 function refreshRegional221(now){
     if(now-regionalItemsAt22<1000)return;
     regionalItemsAt22=now;
@@ -195960,14 +196021,14 @@ function refreshRegional221(now){
                 const m=regionalMiss221.get(id);
                 if(m?.ts!==ts){const count=(m?.count||0)+1;regionalMiss221.set(id,{ts,count});if(count>=2){regionalCache221.delete(id);regionalMiss221.delete(id);}}
             }
-            for(const t of next){regionalCache221.set(t.id,t);regionalMiss221.delete(t.id);}
+            for(const t of next){regionalCache221.set(t.id,stableRegional226(t,now));regionalMiss221.delete(t.id);}
         }
     }
-    for(const [id,t] of regionalCache221)if(now-t.ts>300000){regionalCache221.delete(id);regionalMiss221.delete(id);regionalTracks22.delete(id);brBaselines221.delete(id);}
+    for(const [id,t] of regionalCache221)if(now-t.ts>300000){regionalCache221.delete(id);regionalMiss221.delete(id);regionalTracks22.delete(id);brBaselines221.delete(id);regionalCountdown226.delete(id);}
 }
 function regionalPoint221(t,now){
     let p,r=null;
-    if(t.line==='BR')p=brPosition(t,Math.min(now,t.ts+45000));
+    if(t.line==='BR')p=brPosition(t,now);
     else{
         r=circularTrack(t);
         if(!r)return null;
@@ -195981,7 +196042,7 @@ function regionalPoint221(t,now){
                 let target=yElapsed20(r,prof,r.time);
                 const idx=yTrackIndex.get(r.direction+'|'+r.track);
                 if(idx?.kind==='segment'&&!v20ValidETA(r,r.time)){const ratio=(idx.rank%100)/100;target=Math.max(Math.max(0,ratio-.25)*prof.runtime,Math.min(Math.min(.98,ratio+.25)*prof.runtime,target));}
-                const state=regionalElapsed22('north:Y:'+r.consist,pos.from,pos.station,r.direction,r.time,now,prof,target);
+                const state=regionalElapsed22('north:Y:'+r.consist,pos.from,pos.station,r.direction,r.time,now,prof,target,Number.isFinite(r.etaAt)?String(r.etaAt):null);
                 if(state){p=regionalSample222(state);p.from=state.from;p.to=state.to;if(state.elapsed>=state.profile.runtime){p.from=state.to;p.to=null;p.speed=0;p.progress=0;}}
             }
         }
@@ -195996,7 +196057,7 @@ function regionalMapPoints(now,unfiltered=false){
     for(const t of regionalCache221.values())if(t.line==='Y'&&now-t.ts<=45000)guarded222('y-match:'+t.id,()=>circularTrack(t));
     circularAssign222([...circularObserved.values()],circularService(now),now);
     for(const t of regionalCache221.values()){
-        if(now-t.ts>45000)continue;
+        if(now-t.ts>120000)continue;
         if(!unfiltered&&(line!=='ALL'&&line!==t.line))continue;
         const q=$('search').value.toLowerCase().trim(),dir=$('direction').value;
         if(!unfiltered&&(dir&&t.direction!==dir||q&&![t.consist,t.no,t.carType,t.place,t.destination].join(' ').toLowerCase().includes(q)))continue;
@@ -196028,8 +196089,9 @@ function regionalDetailHTML221(p,now){
     if(t.line==='BR'&&t.direction==='DOWN')ids.reverse();
     const i=ids.indexOf(p.from),progress=i<0?null:i+(p.to?p.progress:0);
     const observed=new Map();for(const id of ids){if(Number.isFinite(state?.arrivals?.[id]))observed.set(id+'|arrival_estimated',state.arrivals[id]);if(Number.isFinite(state?.departures?.[id]))observed.set(id+'|departure_estimated',state.departures[id]);}
-    const next=p.to||ids[i+1],call=t.calls.find(c=>c.station===next&&now-c.ts<=45000);
-    const eta=Number.isFinite(call?.sec)?v1Countdown(Math.max(0,Math.ceil((call.ts+call.sec*1000-now)/1000))):call?.minuteETA?'約 '+call.minuteETA:!plan?.formalId&&Number.isFinite(plan?.rows.find(r=>r.id===next)?.arr)?v1Countdown(Math.max(0,Math.ceil((plan.rows.find(r=>r.id===next).arr-now)/1000))):'—';
+    const track=regionalTracks22.get(t.id), approaching=track?.profile&&track.elapsed>=track.profile.runtime&&((t.line==='BR'&&t._brSlot?.to===track.to)||(t.line==='Y'&&p.r?.position?.kind==='segment'));
+    const next=approaching?track.to:p.to||ids[i+1],call=t.calls.find(c=>c.station===next&&now-c.ts<=120000);
+    const eta=approaching?"即將進站":Number.isFinite(call?.sec)?(call.ts+call.sec*1000<=now?"即將進站":v1Countdown(Math.ceil((call.ts+call.sec*1000-now)/1000))):call?.minuteETA?'約 '+call.minuteETA:!plan?.formalId&&Number.isFinite(plan?.rows.find(r=>r.id===next)?.arr)?v1Countdown(Math.max(0,Math.ceil((plan.rows.find(r=>r.id===next).arr-now)/1000))):'—';
     const html=sharedSummary223({line:t.line,no:t.consist,type:t.carType,dest:t.destination,consist:'',speed:p.speed,next:nameOf(next),eta,etaSource:call?.minuteETA?'WebCorner 分鐘級':call?(call.derived?'多站倒數反推':'官方倒數'):'運動模型',delay:d.value,label:d.label,position:pointPlace221(p)+' · '+(p.to?'站間推估':'停站推估'),ts:t.ts,loads:t.loads,note:d.note});
     sharedDetail223(html,sharedTimeline223(t.line,ids,plan?.rows,progress,observed,t.line==='BR'?'即時預估時刻表；已觀測到發時間保留。':planNote223(plan),!!plan?.formalId),ids,progress,d.value,d.label);
 }
@@ -196126,7 +196188,7 @@ window.addEventListener('pageshow',resumeNorth221);
 window.addEventListener('online',resumeNorth221);
 $('live').addEventListener('click',resumeNorth221);
 resumeNorth221();
-setInterval(()=>{if(!document.hidden&&fusion.region!=='north')fetchRegion('north');},15000);
+setInterval(()=>{if(!document.hidden&&fusion.region!=='north')fetchRegion('north');},1000);
 
 installCircular();
 const regionalDetail22=extDetail;
