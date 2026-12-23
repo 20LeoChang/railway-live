@@ -4,7 +4,7 @@ import {advanceLedger} from './journal.mjs';
 import {parseCorner,CORNER_ROUTES} from './corner.mjs';
 import {D0} from './data.mjs';
 import {BR,highPlans,northPlans} from './plans.mjs';
-const STATION_IDS=[...new Set([...BR,...Object.keys(D0.stations).filter(id=>/^(BL|R|G|O)\d{2}$/.test(id))])].sort();
+const STATION_IDS=[...new Set([...BR,...Object.keys(D0.stations).filter(id=>/^(BL|R|G|O)\d{2}$/.test(id))])].sort((a,b)=>Number(!a.startsWith('BR'))-Number(!b.startsWith('BR'))||a.localeCompare(b));
 const UPSTREAM_URL='https://unprocessed-trtc-api.maichouyu.workers.dev/';
 const ACTIVE_MS=15000,SLEEP_MS=600000,EMPTY_LIMIT=3;
 const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store'}});
@@ -69,7 +69,7 @@ export class MetroTracker extends DurableObject {
   }
   async fetch(request){
     const u=new URL(request.url),path=u.pathname;
-    if(path==='/api/north-snapshot'){const {planStates,...out}=await this.northSnapshot();return json(out);}
+    if(path==='/api/north-snapshot'){await this.loadNorth(); await this.refreshY(); this.ctx.waitUntil(this.northSnapshot().catch(()=>{})); const {planStates,...out}=this.northCache;return json(out);}
     if(path==='/internal/tick'){await this.refresh();return new Response(null,{status:204});}
     if(path==='/api/journeys'){
       const no=u.searchParams.get('trainNo'),line=u.searchParams.get('line'),cutoff=Date.now()-86400000,current=u.searchParams.get('current')==='1';
@@ -140,6 +140,36 @@ export class MetroTracker extends DurableObject {
     })().finally(()=>{this.northInflight=null;});
     return this.northInflight;
   }
+  async refreshY(){
+    if(this.yInflight)return this.yInflight;
+    const n=await this.loadNorth();
+    if(this.yInflight)return this.yInflight;
+    if(Date.now()-(this.yAttempt||0)<1000)return;
+    this.yAttempt=Date.now();
+    this.yInflight=this.doY(n).finally(()=>{this.yInflight=null;});
+    return this.yInflight;
+  }
+  async doY(n){
+    const get=async(url,validate)=>this.withNetwork(async()=>{
+      const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),7500);
+      try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'},cache:'no-store'});
+        if(!r.ok)throw Error('HTTP '+r.status);
+        const data=await r.json();if(!validate(data))throw Error('資料格式不符');
+        return {data,at:Date.now()};
+      }finally{clearTimeout(timer);}
+    });
+    const sources=[
+      ['track','https://trainstatus.ntmetro.com.tw/roadmap/circular_data.php',x=>Number(x?.code)===0&&Array.isArray(x.data)&&x.data.every(t=>t.trainSetId!=null&&[1,2].includes(+t.trainDirection)&&Number.isFinite(+t.occupiedTrackId1))],
+      ['eta','https://trainstatus.ntmetro.com.tw/roadmap/circular_time.php',x=>Array.isArray(x)&&x.every(t=>typeof t.SID==='string'&&[1,2].includes(+t.PDir)&&t.seconds!=null)],
+      ['feed','https://ntmetro-live-api.maichouyu.workers.dev/',x=>Array.isArray(x?.trains)]
+    ];
+    await Promise.all(sources.filter(([key])=>key!=='feed').map(async([key,url,validate])=>{
+      if(n.retryAfter?.[key]>Date.now())return;
+      try{const result=await get(url,validate);n.official[key]={at:result.at,data:key==='track'?result.data.data:result.data};delete n.errors[key];}
+      catch(e){n.errors[key]=String(e.message||e);(n.retryAfter??={})[key]=Date.now()+(/HTTP (429|503)/.test(n.errors[key])?60000:5000);}
+    }));
+    try{const result=northPlans(n.official,n.planStates||{},Date.now(),this.env.SERVICE_DAY||'auto',!!n.roundCompletedAt);n.planStates=result.states;n.official.fixedPlans=result.live;}catch(e){n.errors.plans=String(e.message||e);}
+  }
   async refreshNorth(){
     const n=this.northCache;
     const get=async(url,validate)=>this.withNetwork(async()=>{
@@ -154,7 +184,7 @@ export class MetroTracker extends DurableObject {
       ['track','https://trainstatus.ntmetro.com.tw/roadmap/circular_data.php',x=>Number(x?.code)===0&&Array.isArray(x.data)&&x.data.every(t=>t.trainSetId!=null&&[1,2].includes(+t.trainDirection)&&Number.isFinite(+t.occupiedTrackId1))],
       ['eta','https://trainstatus.ntmetro.com.tw/roadmap/circular_time.php',x=>Array.isArray(x)&&x.every(t=>typeof t.SID==='string'&&[1,2].includes(+t.PDir)&&t.seconds!=null)],
       ['feed','https://ntmetro-live-api.maichouyu.workers.dev/',x=>Array.isArray(x?.trains)]
-    ];
+    ].filter(([key])=>key==='feed');
     const brTask=async()=>{
       const page=await this.cornerFetch('BR');
       if(page)n.official.br=page;
