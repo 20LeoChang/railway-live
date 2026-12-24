@@ -194669,8 +194669,8 @@ function v12ScheduledEvent(plan, t, event) {
 function sharedRows223(ids,plan,progress,observed,showDelay=false,stationName=nameOf){
     return ids.map((id,i)=>{const x=plan[i]||{},a=observed.get(id+'|arrival_estimated'),d=observed.get(id+'|departure_estimated');
         const past=Number.isFinite(d)||(Number.isFinite(progress)&&progress>i);
-        const time=(label,at,actual)=>{const delta=showDelay&&x.source!=='nominal'&&Number.isFinite(actual)&&Number.isFinite(at)?(actual-at)/1000:null;return `<div><small>${label}</small>${esc(v1HHMM(at))} <b style="color:${v1Color(delta)}">${Number.isFinite(delta)?v1DeltaText(delta):'&nbsp;'}</b></div>`;};
-        return `<div class="v1TripRow ${past?'past':''}"><div class="v1Times">${Number.isFinite(x.pass)?'<div><small>通</small>'+esc(v1HHMM(x.pass))+' <b style="color:'+v1Color(x.delta)+'">'+v1DeltaText(x.delta)+'</b></div>':(i?time('到',x.arr,a):'')+(i<ids.length-1?time('發',x.dep,d):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
+        const time=(label,at,actual,estimate)=>{const delta=estimate??(showDelay&&x.source!=='nominal'&&Number.isFinite(actual)&&Number.isFinite(at)?(actual-at)/1000:null);return `<div class="v1TimeEntry"><small>${label}</small><span>${esc(v1HHMM(at))}</span><b style="color:${v1Color(delta)}">${Number.isFinite(delta)?v1DeltaText(delta):'&nbsp;'}</b></div>`;};
+        return `<div class="v1TripRow ${past?'past':''}"><div class="v1Times">${Number.isFinite(x.pass)?time('通',x.pass,null,x.delta):(i?time('到',x.arr,a):'')+(i<ids.length-1?time('發',x.dep,d):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
     }).join('');
 }
 function sharedTimeline223(line,ids,plan,progress,observed,note,formal=false,{color=C[line][1],stationName=nameOf}={}){
@@ -196211,12 +196211,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=requestedVersion==='3.0beta2'?'3.0beta3':requestedVersion;
-if(['3.0beta1','3.0beta3'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3'].includes(requestedVersion)?'3.0beta4':requestedVersion;
+if(['3.0beta1','3.0beta4'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta3'){
+ if(traVersion==='3.0beta4'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196302,6 +196302,6 @@ if(['3.0beta1','3.0beta3'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta3'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta4'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>

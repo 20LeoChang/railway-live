@@ -7,7 +7,7 @@ import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../public/tra-beta/network.json',import.meta.url))),net=new Network(data),day='2026-12-24',base=dateStart(day),now=base+14*3600000;
-assert.equal(data.edges.length,218);assert.equal(Object.keys(data.stations).length,217);
+assert.equal(data.edges.length,219);assert.equal(Object.keys(data.stations).length,217);
 for(const ids of Object.values(data.lines))for(let i=1;i<ids.length;i++)assert(net.path(ids[i-1],ids[i]),'missing mainline');
 for(const e of data.edges){assert(e.length>0&&e.ll.length===e.limits.length&&e.ll.length===e.grade.length);assert(e.ll.flat().every(Number.isFinite));assert(e.grade.every(Number.isFinite));}
 assert(net.path('0900','7000').length>20);assert(net.path('5120','6000').length===14);assert(net.path('2260','3350').length===1);assert(net.path('1250','3360',1).some(e=>e.e.line==='mountain'));assert(net.path('1250','3360',2).some(e=>e.e.line==='coastal'));
@@ -30,6 +30,13 @@ f=ingest(f,raw('1020',ts+240000),[s],ts+240000);assert.equal(f.trains[k].current
 f=ingest(f,raw('1193',ts+300000),[s],ts+300000);assert.equal(f.trains[k].hidden,true);
 f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,false);
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
+const overnightEast={day,no:'512',stops:[
+ {id:'0930',arr:89220,dep:89340},{id:'7360',arr:90060,dep:90180},
+]};
+assert.deepEqual(net.route(overnightEast).visits.map(v=>v.id),['0930','0920','7390','7380','7360']);
+const withoutConnector=new Network({...data,edges:data.edges.filter(e=>!(e.a==='7390'&&e.b==='0920'))});
+assert.deepEqual(withoutConnector.route(overnightEast).visits.map(v=>v.id),['0930','7360']);
+assert.notEqual(withoutConnector.route(overnightEast).visits[0].section,withoutConnector.route(overnightEast).visits[1].section);
 const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
 for(const duration of [300,600,1200]){
  const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));

@@ -20,6 +20,7 @@ def dist(a,b):
 def xy(a):return (a[0]*111195,a[1]*101500)
 ways={}
 for f in BASE.glob('*.txt'):
+ if f.name.startswith('historical-spec-'):continue
  for d in load_multi(f):
   for w in d['elements']:
    t=w.get('tags',{})
@@ -56,7 +57,7 @@ coast=['1250']+code_range(2110,2260)+['3360']
 south=code_range(3360,5120)
 east=code_range(6000,7110)+['7130']+code_range(7140,7390);east=[k for k in east if k not in ('7120',)]
 southlink=['5120','5130','5140','5160','5170','X-CENTRAL','X-PUAN','X-GUZHUANG','5190','5200','5210','5220','5230','5240','6000']
-lines={'west':west,'mountain':mount,'coastal':coast,'south':south,'southlink':southlink,'east':east,'suao':['7130','7120'],'chengzhui':['2260','3350']}
+lines={'west':west,'mountain':mount,'coastal':coast,'south':south,'southlink':southlink,'east':east+['0920'],'suao':['7130','7120'],'chengzhui':['2260','3350']}
 used={x for ids in lines.values() for x in ids}
 heights={}
 for name in ['rail_base_data/rail_heights_updated.csv','rail_base_data_coastal/coastal_heights.csv']:

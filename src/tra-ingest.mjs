@@ -21,6 +21,14 @@ export function ingest(old,raw,schedules,now){
   const last=timeAt(s,s.stops.at(-1).arr)+delay*60000;
   if(now<first||t>last+7200000||t<first-120000||t<(prev?.current?.time??-Infinity))continue;
   let current=prev?.current??null,history=prev?.history??[],hidden=false,reason='';
+  if(current){
+   const mapped=route.visits[current.index];
+   if(mapped?.id!==current.id||mapped.section!==current.section){
+    const candidates=route.visits.filter(visit=>visit.id===current.id);
+    const visit=candidates.length===1?candidates[0]:null;
+    current=visit?{...current,index:visit.index,section:visit.section,stop:visit.stop}:null;
+   }
+  }
   if(!net.stations[id]){hidden=true;reason='branch';}
   else if(!matches.length){hidden=true;reason='route mismatch';}
   else{

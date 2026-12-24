@@ -42,8 +42,11 @@ export class Network{
   for(let k=0;k<stops.length;k++){
    const s=stops[k];if(!this.stations[s.id]){section++;continue;}
    if(k===0||!this.stations[stops[k-1].id]){visits.push({...s,x:offset,section,stop:true});continue;}
-   const p=this.path(stops[k-1].id,s.id,line);
-   if(!p){section++;visits.push({...s,x:offset,section,stop:true});continue;}
+   const previous=stops[k-1],p=this.path(previous.id,s.id,line);
+   // A gap must not route through the opposite side of the island.
+   // Allow two minutes of timetable rounding and a generous 160 km/h bound.
+   const maxDistance=(Math.max(0,s.arr-previous.dep)+120)*160/3.6;
+   if(!p||p.reduce((length,leg)=>length+leg.e.length,0)>maxDistance){section++;visits.push({...s,x:offset,section,stop:true});continue;}
    for(let i=0;i<p.length;i++){const e=p[i];legs.push({...e,start:offset,end:offset+e.e.length,section});offset+=e.e.length;
     visits.push(i===p.length-1?{...s,x:offset,section,stop:true}:{id:e.b,x:offset,section,stop:false});
    }
