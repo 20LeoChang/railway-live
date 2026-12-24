@@ -1,6 +1,7 @@
 import {dateStart} from './routing.mjs';
 
 const CTC_PASS_OFFSET_MS = 36000;
+const MAX_MISSING_PASS_STATIONS = 5;
 
 export function timetableRows(schedule, route, history, showPassing, now = Date.now()) {
  const base = dateStart(schedule.day);
@@ -24,7 +25,30 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   const matches = indexed?.id === entry.id ? [indexed] : visits.filter(v => v.id === entry.id);
   if (matches.length !== 1 || !Number.isFinite(entry.time) || entry.time > now) continue;
   const visit = matches[0];
-  if (!seen.has(visit.index)) seen.set(visit.index, entry.time - (visit.stop ? 0 : CTC_PASS_OFFSET_MS));
+  const time = entry.time - (visit.stop ? 0 : CTC_PASS_OFFSET_MS);
+  const first = seen.get(visit.index);
+  if (first === undefined || (!visit.stop && time < first)) seen.set(visit.index, time);
+ }
+ const interpolated = new Map();
+ let previousIndex = null;
+ for (const v of visits) {
+  const right = seen.get(v.index);
+  if (!Number.isFinite(right) || !Number.isFinite(times[v.index])) continue;
+  const leftIndex = previousIndex;
+  previousIndex = v.index;
+  if (leftIndex === null || visits[leftIndex].section !== v.section) continue;
+  const left = seen.get(leftIndex);
+  const plannedSpan = times[v.index] - times[leftIndex];
+  if (right <= left || plannedSpan <= 0) continue;
+  const missing = visits.slice(leftIndex + 1, v.index).filter(point =>
+   !point.stop && !point.id.startsWith('X-') && Number.isFinite(times[point.index]));
+  if (missing.length > MAX_MISSING_PASS_STATIONS) continue;
+  for (const point of missing) {
+   const fraction = (times[point.index] - times[leftIndex]) / plannedSpan;
+   if (fraction > 0 && fraction < 1) {
+    interpolated.set(point.index, left + (right - left) * fraction);
+   }
+  }
  }
  const rows = [];
  for (const v of visits) {
@@ -32,7 +56,11 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   if (!v.stop) {
    const scheduled = times[v.index];
    if (showPassing && Number.isFinite(scheduled) && !v.id.startsWith('X-')) {
-    rows.push({id:v.id,pass:seenAt ?? scheduled,delta:Number.isFinite(seenAt)?(seenAt-scheduled)/1000:null});
+    const estimate = interpolated.get(v.index);
+    const passage = seenAt ?? estimate;
+    rows.push({id:v.id,pass:passage ?? scheduled,
+     delta:Number.isFinite(passage)?(passage-scheduled)/1000:null,
+     interpolated:estimate!==undefined});
    }
    continue;
   }

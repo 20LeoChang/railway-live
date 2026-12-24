@@ -67,6 +67,28 @@ const after=timetableRows(proofSchedule,proofRoute,[
 assert.equal(after[0].departureDelta,60);
 assert.equal(after[1].delta,60);
 assert.equal(after.at(-1).arrivalDelta,null);
+const interpolationStart=7*3600+48*60;
+const interpolationStops=[{id:'start',arr:interpolationStart,dep:interpolationStart},
+ {id:'end',arr:interpolationStart+16*60,dep:interpolationStart+16*60}];
+const interpolationSchedule={day,stops:interpolationStops};
+const interpolationVisits=Array.from({length:17},(_,index)=>({
+ id:index===0?'start':index===16?'end':'pass'+index,index,x:index*1000,section:0,
+ stop:index===0||index===16,
+ arr:interpolationStart+index*60,dep:interpolationStart+index*60,
+}));
+const report=(index,secondsLate)=>({
+ id:interpolationVisits[index].id,index,
+ time:base+(interpolationStart+index*60+secondsLate)*1000,
+});
+const interpolatedRows=timetableRows(interpolationSchedule,{visits:interpolationVisits},[
+ report(1,240),report(1,0),report(1,120),report(7,120),report(14,0),
+],true,base+(interpolationStart+20*60)*1000);
+assert.equal(interpolatedRows[1].pass,report(1,0).time-36000);
+assert.equal(interpolatedRows[1].delta,-36);
+assert.deepEqual(interpolatedRows.slice(2,7).map(row=>row.delta),[-16,4,24,44,64]);
+assert(interpolatedRows.slice(2,7).every(row=>row.interpolated));
+assert(interpolatedRows.slice(8,14).every(row=>row.delta===null));
+assert.equal(interpolatedRows[15].delta,null);
 const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
 for(const duration of [300,600,1200]){
  const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));

@@ -63,7 +63,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -79,8 +79,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5'):
-    assert page.locator('h1 small').inner_text()=='3.0beta5'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6'):
+    assert page.locator('h1 small').inner_text()=='3.0beta6'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -91,7 +91,7 @@ try:
     stops=page.locator('#v1DetailTimeline .v1TripRow').count()
     page.locator('#traPassing').click()
     assert page.locator('#v1DetailTimeline .v1TripRow').count()>stops
-    assert '通過時間' in page.locator('#v1DetailTimeline').inner_text()
+    assert '最多內插 5 個通過站' in page.locator('#v1DetailTimeline').inner_text()
     upcoming=page.locator('#v1DetailTimeline .v1TripRow').filter(has=page.get_by_text('板橋',exact=True))
     assert upcoming.locator('.v1TimeEntry').count()==2
     assert all(not value.strip() for value in upcoming.locator('.v1TimeEntry b').all_text_contents())
@@ -107,7 +107,7 @@ try:
     page.wait_for_selector('[data-station-index]')
     assert page.locator('[data-station-index]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    print('PASS mobile Beta 5: SSE, map, search, timetable and GPS 5 stations')
+    print('PASS mobile Beta 6: SSE, map, search, timetable and GPS 5 stations')
    else:
     assert page.locator('#traBetaStatus').count()==0
     assert '2.2.6' in page.locator('h1').inner_text()
