@@ -196209,13 +196209,14 @@ extDetail=function(){
 // Preserve anonymous source rows; avoid periodic DOM replacement of the independent detail header.
 v1SetPage('map');
 $('live').click();
-// Only this query activates the beta; the default remains the original 2.2.6.
-const traVersion=new URLSearchParams(location.search).get('v');
-if(['3.0beta1','3.0beta2'].includes(traVersion)){
+// The previous URL aliases the current beta. The default remains 2.2.6.
+const requestedVersion=new URLSearchParams(location.search).get('v');
+const traVersion=requestedVersion==='3.0beta2'?'3.0beta3':requestedVersion;
+if(['3.0beta1','3.0beta3'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta2'){
+ if(traVersion==='3.0beta3'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196301,6 +196302,6 @@ if(['3.0beta1','3.0beta2'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta2'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta3'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>
