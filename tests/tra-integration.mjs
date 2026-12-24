@@ -16,9 +16,14 @@ const rawSchedule={TrainTimetables:[{TrainInfo:{TrainNo:'129',TrainTypeID:'1108'
 const s=normalizeTimetable(rawSchedule,day)['129'];
 let ts=now+4*60000;
 function raw(id,time,delay=0,src=time){return {SrcUpdateTime:new Date(src).toISOString(),TrainLiveBoards:[{TrainNo:'129',TrainTypeID:'1108',StationID:id,UpdateTime:new Date(time).toISOString(),DelayTime:delay} ]};}
+const early=now-600000;
+assert.equal(Object.keys(ingest(null,raw('1000',early),[s],early).trains).length,0);
 let f=ingest(null,raw('1000',ts),[s],ts);
 const k=day+':129',orig=f.trains[k].current.time;
 f=ingest(f,raw('1000',ts+60000,2),[s],ts+60000);assert.equal(f.trains[k].current.time,orig);assert.equal(f.trains[k].delay,2);
+const gap=ingest(f,{...raw('1000',ts+90000),TrainLiveBoards:[]},[s],ts+90000);
+assert.equal(gap.trains[k].current.time,orig);
+assert.equal(ingest(f,raw('1010',ts-1000),[s],ts+90000),f);
 f=ingest(f,raw('1010',ts+120000),[s],ts+120000);let event=f.trains[k].current;assert.equal(event.id,'1010');assert.equal(event.stop,false);
 f=ingest(f,raw('1000',ts+180000),[s],ts+180000);assert.equal(f.trains[k].current.id,'1010');
 f=ingest(f,raw('1020',ts+240000),[s],ts+240000);assert.equal(f.trains[k].current.stop,true);
@@ -39,13 +44,14 @@ console.log('PASS TRA network, route choice, vehicle types, stop physics, duplic
 // Mock real DO interface + TDX responses, exercising the backend transaction without credentials.
 class Storage{
  constructor(){this.m=new Map();}
+ async transaction(fn){const copy=new Storage();copy.m=new Map(this.m);const out=await fn(copy);this.m=copy.m;return out;}
  async get(k){return this.m.get(k);}
  async put(k,v){this.m.set(k,structuredClone(v));}
  async delete(k){this.m.delete(k);}
  async list({prefix}){return new Map([...this.m].filter(([k])=>k.startsWith(prefix)));}
 }
 const cache=new TraCache({storage:new Storage()},{TDX_CLIENT_ID:'mock',TDX_CLIENT_SECRET:'mock'});
-const realFetch=globalThis.fetch;let requestURLs=[];
+const realFetch=globalThis.fetch, realNow=Date.now;Date.now=()=>ts;let requestURLs=[];
 globalThis.fetch=async(url)=>{requestURLs.push(String(url));if(String(url).includes('/token'))return Response.json({access_token:'mock',expires_in:300});if(String(url).includes('DailyTrainTimetable'))return Response.json(rawSchedule);if(String(url).includes('TrainLiveBoard'))return Response.json(raw('1000',Date.now()));throw Error('Unexpected mock URL');};
 try{
  await cache.tick();const s=await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json();assert.equal(s.trains.length,1);assert.equal(s.trains[0].no,'129');
@@ -55,5 +61,5 @@ try{
  const env={TRA_TRACKER:{idFromName:k=>k,get:()=>({fetch:async()=>{tra++;return new Response('ok');}})},TRACKER:{idFromName:k=>k,get:()=>({fetch:async()=>{metro++;return new Response('ok');}})}};
  await worker.scheduled({scheduledTime:60000},env,{waitUntil:p=>cron.push(p)});await Promise.all(cron);assert.equal(tra,1);assert.equal(metro,0);
  await worker.scheduled({scheduledTime:600000},env,{waitUntil:p=>cron.push(p)});await Promise.all(cron);assert.equal(tra,2);assert.equal(metro,1);
-}finally{globalThis.fetch=realFetch;}
+}finally{globalThis.fetch=realFetch;Date.now=realNow;}
 console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro watchdog preserved');

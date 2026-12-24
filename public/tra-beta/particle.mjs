@@ -91,7 +91,11 @@ export class Ensemble{
    if(v>.03&&remaining<Math.max(.004,v*v/(2*br)+v*hdt*.35)){phase=3;desired=-Math.min(br,Math.max(.05,v*v/(2*Math.max(remaining,.001))));}
    // Do not stick at zero speed before stop; creep if previous coasting/braking stopped early.
    if(v<.035&&remaining>.005){phase=0;desired=Math.min(Math.max(.04,power),.35,Math.max(.04,remaining*.3),Math.max(.04,target));}
-   let a=desired;
+   // Regulate traction before reaching the envelope and oppose downhill acceleration.
+   // An existing speed excess decays through the available service brake.
+   const speedError=prof.cap-v;
+   const regulator=speedError>=0?speedError/hdt:Math.max(-br,speedError*.9);
+   let a=Math.min(desired,regulator);
    // Exact constant-acceleration zero-speed event, then record actual arrival if endpoint reached.
    // Solve stopping acceleration for near endpoint instead of clipping position/speed.
    if(remaining>0&&v>0&&v*hdt+.5*a*hdt*hdt>=remaining){

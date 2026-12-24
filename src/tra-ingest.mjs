@@ -1,4 +1,4 @@
-import {Network,dateKey,DAY,timestamp,stationID,chooseService} from '../public/tra-beta/routing.mjs';
+import {Network,dateKey,DAY,timestamp,stationID,chooseService,timeAt} from '../public/tra-beta/routing.mjs';
 import topology from './tra-topology.json' with {type:'json'};
 const net=new Network(topology);
 export function ingest(old,raw,schedules,now){
@@ -16,7 +16,10 @@ export function ingest(old,raw,schedules,now){
   const key=s.day+':'+no, prev=previous[key];
   if(!routes.has(key))routes.set(key,net.route(s));const route=routes.get(key);
   const matches=route.visits.map((v,i)=>({...v,index:i})).filter(v=>v.id===id);
-  const delay=Number.isFinite(Number(row.DelayTime))?Number(row.DelayTime):prev?.delay??0;
+  const delay=Math.trunc(Number.isFinite(Number(row.DelayTime))?Number(row.DelayTime):prev?.delay??0);
+  const first=timeAt(s,s.stops[0].dep)+delay*60000;
+  const last=timeAt(s,s.stops.at(-1).arr)+delay*60000;
+  if(now<first||t>last+7200000||t<first-120000||t<(prev?.current?.time??-Infinity))continue;
   let current=prev?.current??null,history=prev?.history??[],hidden=false,reason='';
   if(!net.stations[id]){hidden=true;reason='branch';}
   else if(!matches.length){hidden=true;reason='route mismatch';}

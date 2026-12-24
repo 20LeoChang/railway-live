@@ -2,7 +2,7 @@ import {Worker} from 'node:worker_threads';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {dateKey,dateStart} from '../public/tra-beta/routing.mjs';
-const worker=new Worker(new URL('./worker-adapter.mjs',import.meta.url));
+const worker=new Worker(new URL('../tools/tra-thread.mjs',import.meta.url));
 const now=Date.now(),day=dateKey(now),sec=Math.floor((now-dateStart(day))/1000),key=day+':129';
 const feed={sourceAt:now,fetchedAt:now,trains:[{key,no:'129',type:'1108',day,delay:0,lastSeen:now,sourceAt:now,current:{id:'1010',index:1,time:now,stop:false,section:0}}]};
 worker.postMessage({kind:'network',data:JSON.parse(fs.readFileSync(new URL('../public/tra-beta/network.json',import.meta.url)))});

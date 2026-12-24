@@ -196210,9 +196210,33 @@ extDetail=function(){
 v1SetPage('map');
 $('live').click();
 // Only this query activates the beta; the default remains the original 2.2.6.
-if(new URLSearchParams(location.search).get('v')==='3.0beta1'){
+const traVersion=new URLSearchParams(location.search).get('v');
+if(['3.0beta1','3.0beta2'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
- document.querySelector('h1 small').textContent='3.0beta1';
- import('/tra-beta/ui.mjs').then(m=>m.install({root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)})).catch(e=>console.error('TRA beta',e));
+ document.querySelector('h1 small').textContent=traVersion;
+ const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
+ if(traVersion==='3.0beta2'){
+  document.body.classList.add('railway-beta2');
+  let notifyPage;
+  const setPage=v1SetPage;
+  v1SetPage=page=>{setPage(page);notifyPage?.(page);};
+  Object.assign(bridge,{
+   more:$('v1More'),
+   onPage:fn=>{notifyPage=fn;fn(v1Page);},
+   showMap:()=>v1SetPage('map'),
+   query:()=>$('search').value,
+   onQuery:fn=>$('search').addEventListener('input',fn),
+   stations:()=>Object.entries(D.stations).map(([id,s])=>{
+    const line=id.replace(/\d.*$/,'');
+    return {id,name:nameOf(id),ll:s.lonlat?.slice().reverse(),line:C[line]?.[0]||line};
+   }),
+   openStation:id=>{
+    $('v1StationQuery').value=id;
+    v1StationSearch();
+    $('v1StationMatches').querySelector('[data-st-search]')?.click();
+   },
+  });
+ }
+ import(traVersion==='3.0beta2'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>
