@@ -193866,7 +193866,7 @@ function renderPlatform() { if (view !== 'platform')
     let eta = t.anchor.ts + t.anchor.sec * 1000 + (r.arr[i] - r.arr[ai]) * 1000;
     if (eta >= now)
         rows.push({ t, eta, source: '表定外推', sort: eta - now });
-} rows.sort((a, b) => a.sort - b.sort); $('platformRows').innerHTML = rows.length ? rows.map(({ t, eta, source, txt }) => `<div class="row spread" style="padding:12px 0;border-bottom:1px solid var(--border)"><div><b>${esc(t.trainNo)} 往 ${esc(t.destination)}</b><br><small>${esc(t.consist)} · ${source}</small></div><div style="text-align:right"><b>${txt || Math.ceil((eta - now) / 1000) + '秒'}</b><br><small>${eta === null ? '' : fmt(eta)}</small></div></div>`).join('') : '<p class="muted">沒有可信的到站預測。</p>'; }
+} rows.sort((a, b) => a.sort - b.sort); $('platformRows').innerHTML = rows.length ? rows.map(({ t, eta, source, txt }) => `<div data-platform-train="${esc(key(t))}" class="row spread" style="padding:12px 0;border-bottom:1px solid var(--border)"><div><b>${esc(t.trainNo)} 往 ${esc(t.destination)}</b><br><small>${esc(t.consist)} · ${source}</small></div><div style="text-align:right"><b>${txt || Math.ceil((eta - now) / 1000) + '秒'}</b><br><small>${eta === null ? '' : fmt(eta)}</small></div></div>`).join('') : '<p class="muted">沒有可信的到站預測。</p>'; }
 function renderStatic() { if (view === 'list') {
     $('listView').innerHTML = '<div class="listgrid">' + visible().map(t => `<article class="card traincard" data-key="${esc(key(t))}"><h3>${esc(t.trainNo)} · ${esc(t.carType)}</h3><p>${esc(t.consist)}　往 ${esc(t.destination)}</p><small>${t._fallback ? fallbackLabel(t) : t.observations.length + '站原始ETA'} · ${esc(nameOf(t.anchor.id))} ${esc(t.anchor.raw.CountDown)}</small></article>`).join('') + '</div>';
     document.querySelectorAll('[data-key]').forEach(e => e.onclick = () => selectTrain(e.dataset.key));
@@ -194666,16 +194666,16 @@ function v12ScheduledEvent(plan, t, event) {
     return event.kind === 'arrival_estimated' ? plan?.[i]?.arr : plan?.[i]?.dep;
 }
 // One shared timetable + summary + mini + marker renderer for every MRT line.
-function sharedRows223(ids,plan,progress,observed,showDelay=false){
+function sharedRows223(ids,plan,progress,observed,showDelay=false,stationName=nameOf){
     return ids.map((id,i)=>{const x=plan[i]||{},a=observed.get(id+'|arrival_estimated'),d=observed.get(id+'|departure_estimated');
         const past=Number.isFinite(d)||(Number.isFinite(progress)&&progress>i);
         const time=(label,at,actual)=>{const delta=showDelay&&x.source!=='nominal'&&Number.isFinite(actual)&&Number.isFinite(at)?(actual-at)/1000:null;return `<div><small>${label}</small>${esc(v1HHMM(at))} <b style="color:${v1Color(delta)}">${Number.isFinite(delta)?v1DeltaText(delta):'&nbsp;'}</b></div>`;};
-        return `<div class="v1TripRow ${past?'past':''}"><div class="v1Times">${i?time('到',x.arr,a):''}${i<ids.length-1?time('發',x.dep,d):''}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(nameOf(id))}</div></div>`;
+        return `<div class="v1TripRow ${past?'past':''}"><div class="v1Times">${Number.isFinite(x.pass)?'<div><small>通</small>'+esc(v1HHMM(x.pass))+' <b style="color:'+v1Color(x.delta)+'">'+v1DeltaText(x.delta)+'</b></div>':(i?time('到',x.arr,a):'')+(i<ids.length-1?time('發',x.dep,d):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
     }).join('');
 }
-function sharedTimeline223(line,ids,plan,progress,observed,note,formal=false){
-    const rows=sharedRows223(ids,plan||[],progress,observed,line!=='BR'&&formal);
-    return `<div class="detail" style="--tripcolor:${C[line][1]}"><h3>${line==='BR'?'即時預估到發時間':'到站／發車時刻表'}</h3><p class="v1Muted">${esc(note)}</p><div class="v1TripTrack">${rows}<div class="v1TripMarker hidden"><span class="v1TripMarkerLabel"></span></div></div></div>`;
+function sharedTimeline223(line,ids,plan,progress,observed,note,formal=false,{color=C[line][1],stationName=nameOf}={}){
+    const rows=sharedRows223(ids,plan||[],progress,observed,line!=='BR'&&formal,stationName);
+    return `<div class="detail" style="--tripcolor:${color}"><h3>${line==='BR'?'即時預估到發時間':'到站／發車時刻表'}</h3><p class="v1Muted">${esc(note)}</p><div class="v1TripTrack">${rows}<div class="v1TripMarker hidden"><span class="v1TripMarkerLabel"></span></div></div></div>`;
 }
 function sharedCars223(loads){
     return loads?.length?'<div class="cars">'+loads.map((n,i)=>`<div class="car" style="background:${['#eee','#dcfce7','#fef9c3','#ffedd5','#fee2e2'][n]||'#eee'}">${i+1}車<br>${esc(crowdLabel(n))}</div>`).join('')+'</div>':'';
@@ -194683,8 +194683,8 @@ function sharedCars223(loads){
 function sharedSummary223({line,no,type,dest,consist,speed,next,eta,etaSource,delay,label,position,ts,note,loads}){
     return `<div class="detail"><div class="row spread"><span class="badge" style="background:${C[line][1]};color:${lineInk(C[line][1])}">${esc(C[line][0])}</span><b style="color:${v1Color(delay)}">${esc(label)}</b></div><h2>${esc(no)} 次 · ${esc(type)}</h2><p>往 ${esc(dest)}${consist?' · '+esc(consist):''}</p><div class="metrics"><div class="metric"><small>推估速度</small><strong>${speed==null?'—':speed.toFixed(1)+' km/h'}</strong></div><div class="metric"><small>下一站</small><strong>${esc(next||'—')}</strong></div><div class="metric"><small>到站倒數</small><strong>${esc(eta||'—')}</strong><small>${esc(etaSource||'運動模型')}</small></div></div>${sharedCars223(loads)}<p class="v1Muted">${esc(position)} · 原始動態 ${esc(fmt(ts))}</p>${note?'<p class="v1Muted">'+esc(note)+'</p>':''}</div>`;
 }
-function sharedMini223({line,no,dest,position,speed,delay,label}){
-    return `<div class="v1Mini"><div><b style="color:${C[line][1]}">${esc(no)}次 往${esc(dest)}</b><br><small>${esc(position)} · ${speed==null?'—':speed.toFixed(1)+' km/h'}</small><br><small style="color:${v1Color(delay)}">${esc(label||'')}</small></div><button id="v1OpenDetail">列車詳情 ›</button></div>`;
+function sharedMini223({line,no,dest,position,speed,delay,label,title=no+'次',color=C[line][1]}){
+    return `<div class="v1Mini"><div><b style="color:${color}">${esc(title)} 往${esc(dest)}</b><br><small>${esc(position)} · ${speed==null?'—':speed.toFixed(1)+' km/h'}</small><br><small style="color:${v1Color(delay)}">${esc(label||'')}</small></div><button id="v1OpenDetail">列車詳情 ›</button></div>`;
 }
 function planNote223(plan){return plan?.formalId?'表定班次；到離站偏差另列，缺少時刻依表定行駛及停靠時間補齊。':plan?'固定推估時刻表（非正式班表）；初次可用站點預估及表定站間時間，後續不隨誤點改寫。':'等待共用時刻表資料。';}
 function v1Timeline(t,p,now){
@@ -196217,23 +196217,87 @@ if(['3.0beta1','3.0beta2'].includes(traVersion)){
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
  if(traVersion==='3.0beta2'){
   document.body.classList.add('railway-beta2');
-  let notifyPage;
-  const setPage=v1SetPage;
-  v1SetPage=page=>{setPage(page);notifyPage?.(page);};
+  let notifyPage,traSelection=null,traDetail=false,passing=false;
+  const passButton=document.createElement('button');
+  passButton.id='traPassing';passButton.type='button';passButton.textContent='通過站';passButton.hidden=true;
+  $('v1DetailPage').append(passButton);
+  passButton.onclick=()=>{passing=!passing;passButton.setAttribute('aria-pressed',String(passing));v1RenderDetail();};
+  const setPage=v1SetPage, metroMini=v1Mini, metroDetail=v1RenderDetail;
+  const metroSelect=selectTrain, metroOpen=v1Open;
+  $('platformRows').addEventListener('click',e=>{
+   const train=e.target.closest('[data-platform-train]');
+   if(train)v1Open(train.dataset.platformTrain);
+  });
+  const metroBack=$('v1Back').onclick, metroTrack=$('v1Track').onclick;
+  const getTRA=()=>traSelection?.read(traDetail&&passing);
+  v1SetPage=page=>{if((page==='map'||page==='search')&&fusion.region!=='trtc')v1OriginalRegion('trtc');if(page==='map')setLine('ALL');setPage(page);notifyPage?.(page);};
+  selectTrain=k=>{traSelection=null;traDetail=false;follow=false;$('follow').classList.remove('active');return metroSelect(k);};
+  v1Open=k=>{traSelection=null;traDetail=false;return metroOpen(k);};
+  function openTRA(){
+   if(!getTRA())return;
+   passing=false;passButton.setAttribute('aria-pressed','false');passButton.hidden=false;
+   traDetail=true;v1DetailOpen=true;$('v1Track').classList.remove('hidden');
+   $('v1DetailPage').classList.remove('hidden');$('v1DetailPage').scrollTop=0;v1RenderDetail();
+  }
+  v1Mini=()=>{
+   if(!traSelection)return metroMini();
+   const t=getTRA(),el=$('detail');
+   el.classList.toggle('hidden',!t||v1Page!=='map');
+   if(!t||v1Page!=='map')return;
+   const html=sharedMini223(t);
+   if(el.innerHTML!==html)el.innerHTML=html;
+  };
+  v1RenderDetail=()=>{
+   if(!traDetail)return metroDetail();
+   const t=getTRA();
+   if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
+   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><b>往 '+esc(t.dest)+'</b></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p></div>';
+   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),passing?'通過站時間依路線里程與表定區間推估，準誤點採目前回報。':'',false,{color:t.color,stationName:t.stationName});
+   sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
+  };
+  $('detail').onclick=e=>{if(e.target.closest('#v1OpenDetail'))traSelection?openTRA():v1Open(regionalSelection22||selected);};
+  $('v1Back').onclick=()=>{traDetail=false;passButton.hidden=true;metroBack();v1Mini();};
+  function panTRA(){
+   const t=getTRA();
+   if(t&&leaf&&!leaf.getCenter().equals(t.ll))leaf.panTo(t.ll,{animate:false});
+  }
+  $('v1Track').onclick=()=>{
+   if(!traDetail)return metroTrack();
+   $('v1Back').click();setRegion('trtc');v1SetPage('map');
+   follow=true;$('follow').classList.add('active');panTRA();v1Mini();
+  };
+  $('follow').addEventListener('click',()=>{if(follow&&traSelection)panTRA();});
   Object.assign(bridge,{
    more:$('v1More'),
+   stationRoot:$('coreArea'),
+   searchRoot:$('listView'),
+   selectTRA:(read,detail)=>{
+    selected=null;regionalSelection22=null;regionalDetailKey221=null;v1DetailKey='';
+    follow=false;$('follow').classList.remove('active');
+    traSelection={read};if(detail)openTRA();else v1Mini();
+   },
+   refreshTRA:()=>{if(traSelection){v1Mini();if(traDetail)v1RenderDetail();}},
+   followTRA:()=>{if(traSelection&&follow&&v1Page==='map')panTRA();},
+   metroTrains:()=>[
+    ...records.map(t=>({id:key(t),title:t.trainNo+'次',consist:t.consist,type:t.carType,dest:t.destination,line:C[t.line]?.[0]})),
+    ...normalizedRegion('north').filter(t=>t._brSlot||t._yPos).map(t=>({id:t.id,title:(t.trainNo||t.consist)+'次',consist:t.consist,type:t.carType,dest:t.destination,line:C[t.line]?.[0]})),
+   ],
+   openMetro:k=>v1Open(k),
    onPage:fn=>{notifyPage=fn;fn(v1Page);},
    showMap:()=>v1SetPage('map'),
    query:()=>$('search').value,
    onQuery:fn=>$('search').addEventListener('input',fn),
    stations:()=>Object.entries(D.stations).map(([id,s])=>{
     const line=id.replace(/\d.*$/,'');
-    return {id,name:nameOf(id),ll:s.lonlat?.slice().reverse(),line:C[line]?.[0]||line};
+    return {id,name:nameOf(id),ll:s.lonlat?.slice().reverse(),line:C[line]?.[0]||line,color:C[line]?.[1]};
    }),
    openStation:id=>{
-    $('v1StationQuery').value=id;
-    v1StationSearch();
-    $('v1StationMatches').querySelector('[data-st-search]')?.click();
+    if(/^(BR|Y)/.test(id)){
+     setRegion('north');fusion.line=id.startsWith('BR')?'BR':'Y';
+     renderRegion();$('regionalStation').value=id;renderRegion();
+    }else{
+     setRegion('trtc');setLine(id.replace(/\d.*$/,''));$('platformStation').value=id;renderPlatform();
+    }
    },
   });
  }

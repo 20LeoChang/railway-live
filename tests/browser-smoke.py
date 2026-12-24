@@ -27,6 +27,10 @@ class Handler(SimpleHTTPRequestHandler):
    if not frame_ready.wait(10):
     self.send_error(503);return
    frame=published[-1]
+   train=frame['positions'][0]
+   terminal={**train,'key':day+':4041','no':'4041','from':train['dest'],'to':None,'finished':True}
+   intermediate={**terminal,'key':day+':4042','no':'4042','from':'1020','finished':False}
+   frame={**frame,'positions':[*frame['positions'],terminal,intermediate]}
    data=('data: '+json.dumps(frame)+'\n\n').encode()
    self.send_response(200);self.send_header('Content-Type','text/event-stream');self.end_headers()
    try:self.wfile.write(data)
@@ -74,13 +78,23 @@ try:
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
    elif beta=='3.0beta2':
-    page.wait_for_selector('.tra-icon .trainpin')
+    page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
+    assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
     page.locator('#search').fill('129')
     page.locator('[data-tra-key]').click()
-    page.wait_for_selector('#traInfoClose')
-    assert '到站 / 發車時刻表' in page.locator('#traBetaInfo').inner_text()
-    page.locator('#traTrack').click()
+    page.wait_for_selector('#v1DetailPage:not(.hidden) .v1TripRow')
+    assert '到站／發車時刻表' in page.locator('#v1DetailTimeline').inner_text()
+    stops=page.locator('#v1DetailTimeline .v1TripRow').count()
+    page.locator('#traPassing').click()
+    assert page.locator('#v1DetailTimeline .v1TripRow').count()>stops
+    assert '通過站時間' in page.locator('#v1DetailTimeline').inner_text()
+    page.locator('#v1Back').click()
+    assert page.locator('#search').input_value()=='129'
+    page.locator('[data-tra-key]').click()
+    page.locator('#v1Track').click()
+    assert page.locator('#follow').evaluate("(button) => button.classList.contains('active')")
+    assert '129次' in page.locator('#detail .v1Mini').inner_text()
     assert not page.locator('#traBetaPanel').is_visible()
     page.locator('[data-page="station"]').click()
     page.locator('#traGps').click()

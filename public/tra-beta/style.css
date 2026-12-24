@@ -11,3 +11,13 @@
 .railway-beta2 #traQuery,.railway-beta2 #traList,.railway-beta2 #traClose{display:none}
 .railway-beta2 #traStationSearch{display:block;width:100%;margin:12px 0}
 .railway-beta2 .tra-icon .trainpin{pointer-events:auto}
+.railway-beta2 #traBetaPanel[hidden],.railway-beta2 #traPassing[hidden]{display:none}
+.railway-beta2 #listView,.railway-beta2 #v1SearchStations,.railway-beta2 .tra-board-selected #platformView{display:none}
+.railway-beta2 #traBetaStatus{background:#fff;color:#24313f}
+.railway-beta2 .tra-station-row{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;padding:16px 4px}
+.railway-beta2 .tra-station-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:white}
+.railway-beta2 .tra-station-row b{font-size:1.15rem}
+.railway-beta2 #traPassing{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:16px;z-index:2;box-shadow:0 1px 8px #0002}
+.railway-beta2 #traPassing[aria-pressed=true]{background:#0073b9;color:#fff}
+.railway-beta2 #v1DetailPage:has(#traPassing:not([hidden])){padding-bottom:64px}
+.railway-beta2 [data-platform-train]{cursor:pointer}
