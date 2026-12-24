@@ -1,0 +1,3 @@
+NOT RUN: local Chromium launcher failed because its browser executable was absent (exit 127).
+The browser-smoke.py test is included for a Chromium/Playwright environment.
+Actual module background worker execution was separately verified by tests/worker-runtime.mjs.

@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
+import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
+import {candidates} from '../public/tra-beta/vehicles.mjs';
+import {ingest} from '../src/tra-ingest.mjs';
+import {TraCache} from '../src/tra.mjs';
+import worker from '../src/worker.mjs';
+const data=JSON.parse(fs.readFileSync(new URL('../public/tra-beta/network.json',import.meta.url))),net=new Network(data),day='2026-12-24',base=dateStart(day),now=base+14*3600000;
+assert.equal(data.edges.length,218);assert.equal(Object.keys(data.stations).length,217);
+for(const ids of Object.values(data.lines))for(let i=1;i<ids.length;i++)assert(net.path(ids[i-1],ids[i]),'missing mainline');
+for(const e of data.edges){assert(e.length>0&&e.ll.length===e.limits.length&&e.ll.length===e.grade.length);assert(e.ll.flat().every(Number.isFinite));assert(e.grade.every(Number.isFinite));}
+assert(net.path('0900','7000').length>20);assert(net.path('5120','6000').length===14);assert(net.path('2260','3350').length===1);assert(net.path('1250','3360',1).some(e=>e.e.line==='mountain'));assert(net.path('1250','3360',2).some(e=>e.e.line==='coastal'));
+assert.deepEqual(candidates('1108','129'),['E500_PP']);assert.deepEqual(candidates('1108','113'),['E1000']);assert.deepEqual(candidates('1110','554'),['E500_554']);assert.equal(candidates('1131','2001').length,6);
+const rawSchedule={TrainTimetables:[{TrainInfo:{TrainNo:'129',TrainTypeID:'1108',Direction:1,TrainTypeName:{Zh_tw:'自強'}},StopTimes:[{StationID:'1000',DepartureTime:'14:00'},{StationID:'1020',ArrivalTime:'14:10',DepartureTime:'14:11'},{StationID:'1080',ArrivalTime:'14:35',DepartureTime:'14:37'}]}]};
+const s=normalizeTimetable(rawSchedule,day)['129'];
+let ts=now+4*60000;
+function raw(id,time,delay=0,src=time){return {SrcUpdateTime:new Date(src).toISOString(),TrainLiveBoards:[{TrainNo:'129',TrainTypeID:'1108',StationID:id,UpdateTime:new Date(time).toISOString(),DelayTime:delay} ]};}
+let f=ingest(null,raw('1000',ts),[s],ts);
+const k=day+':129',orig=f.trains[k].current.time;
+f=ingest(f,raw('1000',ts+60000,2),[s],ts+60000);assert.equal(f.trains[k].current.time,orig);assert.equal(f.trains[k].delay,2);
+f=ingest(f,raw('1010',ts+120000),[s],ts+120000);let event=f.trains[k].current;assert.equal(event.id,'1010');assert.equal(event.stop,false);
+f=ingest(f,raw('1000',ts+180000),[s],ts+180000);assert.equal(f.trains[k].current.id,'1010');
+f=ingest(f,raw('1020',ts+240000),[s],ts+240000);assert.equal(f.trains[k].current.stop,true);
+f=ingest(f,raw('1193',ts+300000),[s],ts+300000);assert.equal(f.trains[k].hidden,true);
+f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,false);
+const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
+const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
+for(const duration of [300,600,1200]){
+ const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));
+ let errors=Array.from(e.state.stopError).sort((a,b)=>a-b);if(duration===300)assert(errors[128]>30);else assert(errors[128]>=-60&&errors[128]<=30);
+ console.log('TRA stop',duration,'seconds, P50 error',errors[128].toFixed(2),'valid',p.validParticles);
+}
+let route=net.route(s);let e=new Ensemble(route,0,{id:'1010',index:1,time:ts,stop:false},0,'1108',ts/1000);
+assert.equal(e.t,ts/1000-36);e.advance(ts/1000);assert(e.result().x>route.visits[1].x);
+assert(e.assimilate({id:'1020',index:route.visits.findIndex(v=>v.id==='1020'),time:ts+120000,stop:true},0,(ts+120000)/1000));assert.equal(e.state.v[0],0);
+assert.equal(ess(new Float64Array(N).fill(1/N)),N);assert.equal(systematic(new Float64Array(N).fill(1/N),()=>0.5).length,N);
+console.log('PASS TRA network, route choice, vehicle types, stop physics, duplicate/reverse/branch CTC, 36s correction, midnight, particle functions');
+// Mock real DO interface + TDX responses, exercising the backend transaction without credentials.
+class Storage{
+ constructor(){this.m=new Map();}
+ async get(k){return this.m.get(k);}
+ async put(k,v){this.m.set(k,structuredClone(v));}
+ async delete(k){this.m.delete(k);}
+ async list({prefix}){return new Map([...this.m].filter(([k])=>k.startsWith(prefix)));}
+}
+const cache=new TraCache({storage:new Storage()},{TDX_CLIENT_ID:'mock',TDX_CLIENT_SECRET:'mock'});
+const realFetch=globalThis.fetch;let requestURLs=[];
+globalThis.fetch=async(url)=>{requestURLs.push(String(url));if(String(url).includes('/token'))return Response.json({access_token:'mock',expires_in:300});if(String(url).includes('DailyTrainTimetable'))return Response.json(rawSchedule);if(String(url).includes('TrainLiveBoard'))return Response.json(raw('1000',Date.now()));throw Error('Unexpected mock URL');};
+try{
+ await cache.tick();const s=await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json();assert.equal(s.trains.length,1);assert.equal(s.trains[0].no,'129');
+ const t=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();assert(t.schedules.length>=1);
+ await cache.tick();assert.equal(requestURLs.filter(x=>x.includes('TrainLiveBoard')).length,1);assert(!requestURLs.some(x=>x.includes('top=')));
+ let cron=[],metro=0,tra=0;
+ const env={TRA_TRACKER:{idFromName:k=>k,get:()=>({fetch:async()=>{tra++;return new Response('ok');}})},TRACKER:{idFromName:k=>k,get:()=>({fetch:async()=>{metro++;return new Response('ok');}})}};
+ await worker.scheduled({scheduledTime:60000},env,{waitUntil:p=>cron.push(p)});await Promise.all(cron);assert.equal(tra,1);assert.equal(metro,0);
+ await worker.scheduled({scheduledTime:600000},env,{waitUntil:p=>cron.push(p)});await Promise.all(cron);assert.equal(tra,2);assert.equal(metro,1);
+}finally{globalThis.fetch=realFetch;}
+console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro watchdog preserved');
