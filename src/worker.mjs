@@ -1,3 +1,5 @@
+import {TraCache} from './tra.mjs';
+export {TraCache};
 import { DurableObject } from 'cloudflare:workers';
 import {createEngine,stamp,ORIGIN_MATCH_VERSION} from './engine.mjs';
 import {advanceLedger} from './journal.mjs';
@@ -315,8 +317,9 @@ export class MetroTracker extends DurableObject {
   async alarm(){await this.refresh();}
 }
 export default {
-  async fetch(request,env){let u=new URL(request.url);if(u.pathname==='/api/snapshot'||u.pathname==='/api/journeys'||u.pathname==='/api/north-snapshot'){if(request.method!=='GET')return new Response('Method not allowed',{status:405});let stub=env.TRACKER.get(env.TRACKER.idFromName('trtc-main'));return stub.fetch(new Request('https://internal'+u.pathname+u.search));}if(u.pathname.startsWith('/api/'))return new Response('Not found',{status:404});return env.ASSETS.fetch(request);},
+  async fetch(request,env){let u=new URL(request.url);if(['/api/tra-snapshot','/api/tra-timetable'].includes(u.pathname)){if(request.method!=='GET')return new Response('Method not allowed',{status:405});return env.TRA_TRACKER.get(env.TRA_TRACKER.idFromName('tra-main')).fetch(new Request('https://internal'+u.pathname));}if(u.pathname==='/api/snapshot'||u.pathname==='/api/journeys'||u.pathname==='/api/north-snapshot'){if(request.method!=='GET')return new Response('Method not allowed',{status:405});let stub=env.TRACKER.get(env.TRACKER.idFromName('trtc-main'));return stub.fetch(new Request('https://internal'+u.pathname+u.search));}if(u.pathname.startsWith('/api/'))return new Response('Not found',{status:404});return env.ASSETS.fetch(request);},
   async scheduled(controller,env,ctx){
+    if(env.TRA_TRACKER)ctx.waitUntil(env.TRA_TRACKER.get(env.TRA_TRACKER.idFromName('tra-main')).fetch(new Request('https://internal/tick')));
     // Keep existing minute Cron compatible, but only use it once each 10 min as a
     // watchdog/bootstrap if an alarm is missing. It cannot force an upstream poll.
     if(Math.floor(controller.scheduledTime/60000)%10!==0)return;

@@ -15,6 +15,10 @@
       {
         "name": "TRACKER",
         "class_name": "MetroTracker"
+      },
+      {
+        "name": "TRA_TRACKER",
+        "class_name": "TraCache"
       }
     ]
   },
@@ -23,6 +27,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "MetroTracker"
+      ]
+    },
+    {
+      "tag": "v3beta1",
+      "new_sqlite_classes": [
+        "TraCache"
       ]
     }
   ],

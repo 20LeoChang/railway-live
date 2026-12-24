@@ -1,0 +1,57 @@
+import {effective,groups} from './assignments.mjs';
+// Provisional physical parameters for passenger estimates; not certified performance curves.
+// mass (t), power (kW), vmax(km/h), nominal acceleration/brake (m/s²), number of vehicles.
+const make=(mass,power,vmax,acc,brake,n,col=3,extra={})=>({mass,power,vmax,acc,brake,n,col, ...extra});
+export const MODELS={
+ EMU500:make(162.22,2000,110,.8,.788889,4,3,{capacity:720}),
+ EMU500_8:make(324.44,4000,110,.8,.788889,8,3,{capacity:1440}),
+ EMU600:make(148.53,1920,110,.8,.788889,4,3,{capacity:720}),
+ EMU700:make(313.50,3840,110,.7,.8,8,3,{capacity:1380}),
+ EMU800:make(319.98,3200,130,.7,1.2,8,3,{capacity:1262}),
+ EMU900:make(379.71,4000,130,.7,1.05,10,3,{capacity:1759}),
+ EMU3000:make(461.33,4560,130,.7,1,12,3,{capacity:538}),
+ TEMU1000:make(302.44,3040,130,1.88/3.6,1,8,0,{capacity:376}),
+ TEMU2000:make(320.36,3520,130,1.84/3.6,1,8,1,{capacity:372}),
+ EMU1200:make(360,3000,130,.65,.8,9),
+ EMU300:make(320,2500,130,.6,.8,9),
+ E1000:make(648,4400,130,.62,.65,14,3,{force:400,pp:true,wm:84}),
+ E500_PP:make(672,7776,130,.65,.65,14,2,{force:560,pp:true,wm:96}),
+ E500_莒光:make(405,3888,110,.48,.65,9,2,{force:280,pp:true,wm:96}),
+ E500_554:make(455.71,3888,100,.48,.65,11,2,{force:280,pp:true,wm:96,extraMass:12}),
+ E500_環島:make(314.58,3888,110,.55,.65,7,2,{force:280,pp:true,wm:96}),
+ DR3100:make(339.69,1566,110,.55,.75,9,3,{dm:true}),
+ DR2800:make(340,1400,120,.45,.7,9,3),
+ DR2900:make(340,1500,120,.5,.7,9,3),
+ DRC1000:make(135,990,110,.55,.8,3,3),
+ UNKNOWN:make(350,2500,110,.5,.7,8,2)
+};
+const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000','110K':'EMU3000','110M':'EMU3000','1103':'DR3100','110F':'DR3100','110D':'DR2800','110E':'DR2900','110B':'EMU1200','110C':'EMU300'};
+const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
+export function candidates(type,no,name='',day=''){
+ type=String(type);no=String(no);
+ if(no==='554')return ['E500_554'];
+ if(['1','2'].includes(no)&&/郵輪|環島|莒光/.test(name))return ['E500_環島'];
+ if(byID[type])return [byID[type]];
+ if(pp.has(type))return [e1000.has(no)?'E1000':'E500_PP'];
+ if(type.startsWith('111')||/莒光/.test(name))return ['E500_莒光'];
+ if(type.startsWith('113')||/區間/.test(name)){
+  const fast=/區間快/.test(name);let opts=null;
+  if(day>=effective){if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500800'].includes(no)||groups['500800B'].includes(no))opts=['EMU500_8','EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];}
+  if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
+  return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
+ }
+ if(type==='1100')return ['DR2800','DR2900','DR3100','EMU1200','EMU300'];
+ return ['UNKNOWN'];
+}
+export function resistance(m,v,mass){
+ const wm=m.wm??mass/m.n,wt=Math.max(0,mass-wm),V=v*3.6;
+ let a=1.72*wm+(m.pp?1.74:1.24)*wt,b=.0162*wm+.0069*wt,c=m.pp?.0323+.000313*wt:.0323+.011*(m.n-1);
+ return 9.80665*(a+b*V+c*V*V);
+}
+export function traction(m,v,mass){
+ if(m.dm){const kmh=v*3.6,ratio=1+2.1*Math.max(0,1-kmh/65),omega=2100*2*Math.PI/60,gear=3.07*1.6266;
+  const torque=m.power*1000/omega,force=torque*gear*ratio*.935/.41;
+  return Math.min(force,.22*mass*1000*9.80665*.346,m.acc*mass*1090,kmh>=65?m.power*1000*.935/Math.max(v,.1):Infinity);
+ }
+ return Math.min(m.force?m.force*1000:m.acc*mass*1000*1.09,m.power*1000*.97/Math.max(v,1));
+}

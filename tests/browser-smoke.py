@@ -1,0 +1,50 @@
+"""Local Chromium integration test; uses mocked public feed, never TDX credentials."""
+import json,threading,time,os,datetime
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+now=time.time();tz=datetime.timezone(datetime.timedelta(hours=8));day=datetime.datetime.fromtimestamp(now,tz).strftime('%Y-%m-%d')
+mid=datetime.datetime.fromtimestamp(now,tz).replace(hour=0,minute=0,second=0,microsecond=0).timestamp();sec=int(now-mid)
+class Handler(SimpleHTTPRequestHandler):
+ def __init__(self,*a,**k):super().__init__(*a,directory=str(root/'public'),**k)
+ def do_GET(self):
+  path=self.path.split('?')[0]
+  if path.startswith('/api/'):
+   r={}
+   if path=='/api/tra-snapshot':
+    r={'sourceAt':int(time.time()*1000),'fetchedAt':int(time.time()*1000),'scheduleRevision':'mock1','trains':[{'key':day+':129','no':'129','day':day,'type':'1108','delay':0,'current':{'id':'1010','index':1,'time':int(now*1000),'seen':int(now*1000),'stop':False,'section':0},'lastSeen':int(time.time()*1000),'sourceAt':int(time.time()*1000),'hidden':False}]}
+   elif path=='/api/tra-timetable':
+    r={'schedules':[{'day':day,'no':'129','type':'1108','name':'自強','direction':1,'stops':[{'id':'1000','arr':sec-300,'dep':sec-300},{'id':'1020','arr':sec+300,'dep':sec+360},{'id':'1080','arr':sec+1800,'dep':sec+1860}]}]}
+   else:r={'error':'mock unavailable for metro'}
+   data=json.dumps(r).encode();self.send_response(200 if 'tra-' in path else 503);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data)
+  else:super().do_GET()
+ def log_message(self,*a):pass
+httpd=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=httpd.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(httpd.server_port)
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+ for beta in [False,True]:
+  page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,device_scale_factor=1)
+  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+  # Block internet to exercise real local fallback; default uses existing SVG.
+  page.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
+  page.goto(url+('/?v=3.0beta1' if beta else '/'),wait_until='domcontentloaded',timeout=30000)
+  if beta:
+   page.wait_for_selector('.tra-marker',timeout=40000)
+   page.locator('#traList').click()
+   page.wait_for_selector('[data-tra-key]')
+   page.locator('#traQuery').fill('129')
+   assert page.locator('[data-tra-key]').count()==1
+   page.locator('[data-tra-key]').click()
+   page.wait_for_selector('#traBetaInfo:not([hidden])')
+   assert '256/256' in page.locator('#traBetaInfo').inner_text()
+   print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
+  else:
+   assert page.locator('#traBetaStatus').count()==0
+   assert '2.2.6' in page.locator('h1').inner_text()
+   print('PASS browser default: 2.2.6 no beta UI')
+  assert not errors,errors
+  page.close()
+ b.close()
+httpd.shutdown()

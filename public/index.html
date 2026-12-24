@@ -196209,4 +196209,10 @@ extDetail=function(){
 // Preserve anonymous source rows; avoid periodic DOM replacement of the independent detail header.
 v1SetPage('map');
 $('live').click();
+// Only this query activates the beta; the default remains the original 2.2.6.
+if(new URLSearchParams(location.search).get('v')==='3.0beta1'){
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
+ document.querySelector('h1 small').textContent='3.0beta1';
+ import('/tra-beta/ui.mjs').then(m=>m.install({root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)})).catch(e=>console.error('TRA beta',e));
+}
 </script></body></html>

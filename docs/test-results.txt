@@ -1,0 +1,27 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> railway-live@3.0.0-beta.1 test
+> node tests/plans.mjs && node --import ./tests/cloudflare-stub.mjs tests/poll.mjs && node tests/posters.mjs && node tests/ui.cjs && node tests/legacy-y.cjs && node tests/physics.cjs && node --import ./tests/cloudflare-stub.mjs tests/tra-integration.mjs
+
+PASS: fixed station ETAs, starred metadata, no invented past, nominal fills, high reload/official upgrade, BR reversal, Y origin lock, persistent event, 120 configured stations
+PASS: 35-second Y ETA, subsequent-station backpropagation, occupied station ambiguity, station departure inference, BR destination check
+PASS shared six slots, 100 ms stagger, 429 global stop, 60s retry, no stale completion
+PASS: all nonexcluded poster entries preserved exactly and consumed once, frontend/backend parity
+PASS common markup: 3 route types, metric labels, crowd cells, mini, timetable marker, arrival/departure
+PASS: 52 schedules, 7587 records, actual run times, inconsistent station skipped, origin/multi-observation lock, ETA provisional match, no double allocation, origin wait
+Replay mapping: [["1","Y16","Y07:776",false],["2","Y12","Y07:783",false],["3","Y09","Y07:791",false],["4","Y16","Y20:786",false],["5","Y20",null,false],["8","Y10","Y20:771",false],["12","Y07",null,false],["13","Y19","Y07:768",false],["15","Y14","Y20:779",false],["17","Y19","Y20:794",false]]
+Replay status: [["1","暫定班次，尚待到離站紀錄驗證"],["2","暫定班次，尚待到離站紀錄驗證"],["3","暫定班次，尚待到離站紀錄驗證"],["4","暫定班次，尚待到離站紀錄驗證"],["5","終點站停車，尚無進站紀錄"],["8","暫定班次，尚待到離站紀錄驗證"],["12","始發站待發，尚無離站紀錄"],["13","暫定班次，尚待到離站紀錄驗證"],["15","暫定班次，尚待到離站紀錄驗證"],["17","暫定班次，尚待到離站紀錄驗證"]]
+PASS: explicit wait/conflict reasons and no forced next-trip reassignment
+PASS: fallback speed, continuous forward/backward observation handling, station snap, adjacent transfer, stale resume, curve smoothing, frame isolation
+PASS BR departure zero, continuous updates, fresh ETA bounded correction, duplicate ETA does not reset
+PASS repeated 60s, 15s recovery, 1s deadband, large change confirmation
+PASS old station packet, 15 percent limit
+TRA stop 300 seconds, P50 error 107.50 valid 256
+TRA stop 600 seconds, P50 error -7.60 valid 256
+TRA stop 1200 seconds, P50 error -8.02 valid 256
+PASS TRA network, route choice, vehicle types, stop physics, duplicate/reverse/branch CTC, 36s correction, midnight, particle functions
+PASS cloud cache/auth/timetable + minute cron mock, previous metro watchdog preserved
+
+PASS original 2.2.6 HTML byte-for-byte prefix preserved
+PASS all frontend inline JavaScript syntax
+NOTE: Cloudflare Wrangler dry-run not executed (Wrangler package not installed in this isolated environment).

@@ -1,0 +1,67 @@
+{
+  "version": "3.0beta1",
+  "baseline": "railway-live-v2.2.6-full(2).zip",
+  "stationCount": 217,
+  "edgeCount": 218,
+  "totalEdgeMeters": 976981.63,
+  "demSource": "不分幅_全台20MDEM(2026)(3).zip",
+  "demLibraryID": "libfile_232e00fd9ad08191b8a79b94458c6269",
+  "files": {
+    "data/inputs/448_rebuilt.zip": {
+      "sha256": "ead21ffca966621228faca7924d2da36941b780a8bea9cdcc0c1e7c55ae6bb13",
+      "bytes": 86861
+    },
+    "data/inputs/dtm_samples.json": {
+      "sha256": "5242a1a3209784a8ab7b0bbde4dcc4bfd93fde3be6a686b9c160fdf35a63c0d0",
+      "bytes": 4279
+    },
+    "data/inputs/historical-spec-20261218.txt": {
+      "sha256": "3a7a4e0469a0d1dab234eb6df700af0d9be11c11c610b8c431d8e621d0150663",
+      "bytes": 21892
+    },
+    "data/inputs/rail_base_data.zip": {
+      "sha256": "009d5a49c35c5655e0bf317eb0b85560075fdda2ce40d1393eb4e3adc89a8dff",
+      "bytes": 2360888
+    },
+    "data/inputs/rail_base_data_coastal.zip": {
+      "sha256": "ed3651c8a886913aab4d128a36c99f20eb82dc39525735b2c8327d35208181d3",
+      "bytes": 2800344
+    },
+    "data/inputs/taitung_speed.csv": {
+      "sha256": "992feaa4a6bb5d98d39605ddb193ec4c222bef40aa915ce070167d2d72aa0d95",
+      "bytes": 1125176
+    },
+    "data/inputs/taitung_track.zip": {
+      "sha256": "7f139ea3e5cb7ddec6a7c205f5547683c091f38eaf31b71209e8b6eb4070bd9d",
+      "bytes": 26719
+    },
+    "data/inputs/west_geometry.zip": {
+      "sha256": "8b62be94cd17c716626c3c0528d8f71bac380d38e61b8cff060c8c1f81229ac2",
+      "bytes": 3029845
+    },
+    "data/inputs/北迴+部分縱北+宜蘭線OSM.txt": {
+      "sha256": "b9ecca1afda868c51407938576f14781c3760eb5a86adab7099f1e8cd55b9c84",
+      "bytes": 3099555
+    },
+    "data/inputs/南迴線.txt": {
+      "sha256": "e9d851bd29953efa551116fb71a12f7a481dd9b6f3345c58cacc9c6fe29286e8",
+      "bytes": 1580427
+    },
+    "data/inputs/台東線OSM.txt": {
+      "sha256": "ca4b45fad270b4d12b58a5a27c8eb374fe5f3f5c472e687ccce4bef63976e48a",
+      "bytes": 1384131
+    },
+    "data/inputs/台鐵各車站座標.json": {
+      "sha256": "57f12bc23fddd89f712912b1f8bcf43684f594132f866c823f479244edeb2d03",
+      "bytes": 76091
+    },
+    "data/inputs/縱貫線+屏東線+高鐵.txt": {
+      "sha256": "cedbd43143c9acfb45b7ce128f3696e9635fa717a91378e31d762403b3b7d736",
+      "bytes": 5191261
+    },
+    "public/tra-beta/network.json": {
+      "sha256": "15f8fc9e8b447441d9240446d2220d83552fc38625bf54cae2672493b80782a2",
+      "bytes": 2470756
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  routeLength: 28866.27,
+  finished: 256,
+  violations: 0,
+  result: {
+    ll: [ 24.988949, 121.314574 ],
+    bearing: 246.14096671498544,
+    from: '1075',
+    to: '1080',
+    x: 28866.27,
+    speed: 0,
+    phase: '停站',
+    p10: 28866.27,
+    p50: 28866.27,
+    p90: 28866.27,
+    ess: 256,
+    next: null,
+    eta: null,
+    model: 'E1000',
+    modeledAt: 1798093310,
+    validParticles: 256,
+    finished: true,
+    late: 62.89999985694885
+  }
+}

@@ -1,0 +1,46 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),path=require('path');
+const h=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
+function take(a,b){const i=h.indexOf(a),j=h.indexOf(b,i+1);assert(i>=0&&j>i);return h.slice(i,j)}
+const c=vm.createContext({console,Date, now:Date.parse('2026-12-17T13:15:44+08:00'), yTrackIndex:new Map()});
+const data=take('const circularTables =','const circularStations =');
+const code=data+take('const circularStations =','const circularObserved =')+take('const circularModel =','// Local calibration')+take('function circularScheduledRef(','function circularDetail(');
+vm.runInContext("const yStations=['大坪林','十四張','秀朗橋','景平','景安','中和','橋和','中原','板新','板橋','新埔民生','頭前庄','幸福','新北產業園區']; const circularClaims=new Map(),circularObserved=new Map();function v20ValidETA(r,n){return Number.isFinite(r.etaAt)&&n-r.etaTs<=45000&&r.etaAt>=n;} "+code,c);
+const run=s=>vm.runInContext(s,c);
+assert.equal(run("Object.values(circularTables).flatMap(x=>Object.values(x)).flatMap(x=>Object.values(x)).length"),52);
+assert.equal(run("Object.values(circularTables).flatMap(x=>Object.values(x)).flatMap(x=>Object.values(x)).reduce((s,x)=>s+x.minutes.length,0)"),7587);
+assert.equal(run("circularTables.Y11.UP.weekday.minutes.length"),161);
+assert.equal(run("circularTables.Y18.DOWN.holiday.minutes.length"),128);
+assert.equal(run("circularRun222['Y20>Y19']"),135);
+assert.equal(run("circularRun222['Y19>Y20']"),135);
+run("const service={base:Date.parse('2026-12-17T00:00:00+08:00'),type:'weekday'};const plans=circularTripTables222.weekday.UP;const plan=plans.find(p=>p.departures.Y07>=750&&p.departures.Y07<800&&p.departures.Y13);");
+assert.equal(run("circularScheduledRef(plan,'UP','weekday','Y12').estimated"),false);
+assert.ok(Number.isFinite(run("plan.departures.Y12")));
+run("const base=service.base;const t0=base+plan.departures.Y07*60000; const t1=base+plan.departures.Y08*60000;const rec={consist:'1',direction:'UP',time:t1+10000,position:{kind:'segment',from:'Y08',station:'Y09'},departures:{Y07:t0+15000,Y08:t1+10000},arrivals:{}};");
+run('circularAssign222([rec],service,rec.time)');
+assert.equal(run('rec.match.id'),run('plan.id'));
+assert.equal(run('rec.match.confirmed'),true);
+run("rec.time+=480000;rec.departures.Y09=rec.time;circularAssign222([rec],service,rec.time);");
+assert.equal(run('rec.match.id'),run('plan.id'),'confirmed plan fixed despite disruption');
+run("const now2=base+plan.departures.Y14*60000-40000;const rec2={consist:'2',direction:'UP',time:now2,position:{kind:'segment',from:'Y13',station:'Y14'},departures:{},arrivals:{},etaAt:base+plan.departures.Y14*60000-(circularDwell222.Y14||0)*1000,etaTs:now2}; circularClaims.clear();circularAssign222([rec2],service,now2);");
+assert.equal(run('rec2.match.id'),run('plan.id'));
+assert.equal(run('rec2.match.confirmed'),false);
+run("const rec3={...rec2,consist:'3',match:null};circularAssign222([rec2,rec3],service,now2);");
+assert.ok(run('!rec2.match||!rec3.match||rec2.match.id!==rec3.match.id'));
+run("const wait={consist:'4',direction:'UP',time:now2,position:{kind:'station',station:'Y07'},departures:{},arrivals:{}};circularAssign222([wait],service,now2);");
+assert.equal(run('wait.match'),null);
+console.log('PASS: 52 schedules, 7587 records, actual run times, inconsistent station skipped, origin/multi-observation lock, ETA provisional match, no double allocation, origin wait');
+// Replay the supplied 10-train sample; station observations alone remain tentative.
+run(take('const yUpStops =','const brRun ='));
+run("circularClaims.clear();const raw=[[1,1,1502],[2,1,1102],[3,1,802],[4,2,1503],[5,1,1902],[8,2,903],[12,1,602],[13,1,1704],[15,2,1301],[17,2,1817]];const secs={UP:{Y18:391},DOWN:{Y16:66,Y10:30,Y19:68}};const rr=raw.map(([id,dir,track])=>{const direction=dir===1?'UP':'DOWN',position=yTrackIndex.get(direction+'|'+track);const sec=secs[direction]?.[position.station];return {consist:String(id),direction,track,time:now,position,departures:{},arrivals:{},etaAt:position.kind==='segment'&&Number.isFinite(sec)&&sec<=180?now+sec*1000:null,etaTs:now}});circularAssign222(rr,service,now);");
+const replay=run("rr.map(r=>[r.consist,r.position.station,r.match?.id??null,r.match?.confirmed??false])");
+console.log('Replay mapping:',JSON.stringify(replay));
+assert.ok(replay.filter(r=>r[2]).length>=4);
+assert.ok(replay.every(r=>!r[3]),'single snapshot cannot confirm');
+const claims=run('rr.filter(r=>r.match).map(r=>r.match.claim)');
+assert.equal(new Set(claims).size,claims.length);
+console.log('Replay status:',JSON.stringify(run("rr.map(r=>[r.consist,r.matchReason222])")));
+assert.equal(run("rr.find(r=>r.consist==='12').matchReason222"),'始發站待發，尚無離站紀錄');
+// Claimed slot stays in candidate ranking: do not move another train to a less similar schedule.
+run("circularClaims.clear();const lockedClaim=base+'|weekday|UP|'+plan.id;circularClaims.set(lockedClaim,'other');rec2.match=null;rec2.time+=1000;rec2.etaTs+=1000;circularAssign222([rec2],service,rec2.time);");
+assert.equal(run('rec2.match'),null);assert.equal(run('rec2.matchReason222'),'最相符的班次已分配給其他列車');
+console.log('PASS: explicit wait/conflict reasons and no forced next-trip reassignment');
