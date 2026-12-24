@@ -1,3 +1,4 @@
+import {timetableRows} from './timetable.mjs';
 import {Network} from './routing.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +15,7 @@ function identity(t){
 }
 export async function install(bridge){
  let network,graph,source,positions=[],layer,routeLayer,lastFrame=0;
- const routeCache=new Map();
+ const routeCache=new Map(), histories=new Map();
  let schedules=new Map(), selectedStation=null, nearest=[],loadedRevision,loadingTimetable=false;
  const stationPanel=document.createElement("section");stationPanel.className="panel";stationPanel.hidden=true;
  const motion=new Map();
@@ -113,35 +114,29 @@ export async function install(bridge){
   if(b?.dataset.traKey)select(b.dataset.traKey,true);
   else if(b?.dataset.metroKey)bridge.openMetro(b.dataset.metroKey);
  };
+ function loadHistory(key){
+  const now=Date.now();
+  const cache=histories.get(key);
+  if(cache&&now-cache.at<30000)return;
+  const entry={at:now,rows:cache?.rows??[]};
+  histories.set(key,entry);
+  get('/api/tra-history?key='+encodeURIComponent(key)).then(result=>{
+   entry.rows=Array.isArray(result.history)?result.history:[];
+   bridge.refreshTRA();
+  }).catch(()=>{});
+ }
  function select(key,detail=false){
-  bridge.selectTRA((passing=false)=>{
+  bridge.selectTRA((passing=false,showDetail=false)=>{
    const t=positions.find(x=>x.key===key);
    if(!t)return null;
    const title=identity(t);
    const schedule=schedules.get(t.key);
-   const base=Date.parse(t.day+'T00:00:00+08:00');
-   const stops=schedule?.stops??[];
-   const plan=stops.map(stop=>({...stop,arr:base+stop.arr*1000,dep:base+stop.dep*1000}));
-   if(schedule&&passing){
+   let plan=[];
+   if(showDetail&&schedule){
+    loadHistory(key);
     if(!routeCache.has(key))routeCache.set(key,graph.route(schedule));
-    const route=routeCache.get(key),visits=route.visits;
-    const expanded=[];
-    let last=null;
-    for(const visit of visits){
-     if(!visit.stop)continue;
-     if(last&&last.section===visit.section&&visit.x>last.x){
-      for(let i=last.index+1;i<visit.index;i++){
-       const point=visits[i];
-       if(point.stop||point.id.startsWith('X-'))continue;
-       const ratio=(point.x-last.x)/(visit.x-last.x);
-       const scheduled=base+(last.dep+(visit.arr-last.dep)*ratio)*1000;
-       expanded.push({id:point.id,pass:scheduled+t.delay*60000,delta:t.delay*60});
-      }
-     }
-     expanded.push({id:visit.id,arr:base+visit.arr*1000,dep:base+visit.dep*1000});
-     last=visit;
-    }
-    if(expanded.length)plan.splice(0,plan.length,...expanded);
+    const history=[...(histories.get(key)?.rows??[]),t.anchor].filter(Boolean);
+    plan=timetableRows(schedule,routeCache.get(key),history,passing);
    }
    const ids=plan.map(stop=>stop.id);
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
@@ -210,6 +205,7 @@ export async function install(bridge){
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
    positions=[...frame.positions,...pending].filter(t=>!(t.finished&&!t.to&&t.from===t.dest));
+   for(const key of histories.keys())if(!positions.some(t=>t.key===key))histories.delete(key);
    motion.clear();
    for(const t of positions){
     const marker=markers.get(t.key),before=previous.get(t.key);

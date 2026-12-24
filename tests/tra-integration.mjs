@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
+import {timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
 import {candidates} from '../public/tra-beta/vehicles.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
@@ -37,6 +38,35 @@ assert.deepEqual(net.route(overnightEast).visits.map(v=>v.id),['0930','0920','73
 const withoutConnector=new Network({...data,edges:data.edges.filter(e=>!(e.a==='7390'&&e.b==='0920'))});
 assert.deepEqual(withoutConnector.route(overnightEast).visits.map(v=>v.id),['0930','7360']);
 assert.notEqual(withoutConnector.route(overnightEast).visits[0].section,withoutConnector.route(overnightEast).visits[1].section);
+const southbound={day,no:'southbound',stops:[
+ {id:'1020',arr:21600,dep:21600},{id:'4340',arr:32400,dep:32520},
+ {id:'5120',arr:36000,dep:36120},{id:'6000',arr:41400,dep:41400},
+]};
+const southRoute=net.route(southbound);
+const southRows=timetableRows(southbound,southRoute,[],true);
+assert(southRoute.legs.some(leg=>leg.e.line==='southlink'));
+assert.equal(southRows.at(-1).id,'6000');
+assert(!southRows.some(row=>['7390','7360','7190'].includes(row.id)));
+assert(southRows.filter(row=>Number.isFinite(row.pass)).every(row=>row.delta===null));
+const proofSchedule={day,no:'proof',stops:[
+ {id:'1000',arr:21600,dep:21660},{id:'1020',arr:22260,dep:22320},
+]};
+const proofRoute=net.route(proofSchedule);
+const [origin,waypoint]=proofRoute.visits;
+const before=timetableRows(proofSchedule,proofRoute,[
+ {id:origin.id,index:origin.index,time:base+21610*1000},
+],true,base+21700*1000);
+assert.equal(before[0].arrivalDelta,10);
+assert.equal(before[0].departureDelta,null);
+assert.equal(before[1].delta,null);
+const waypointTime=before[1].pass;
+const after=timetableRows(proofSchedule,proofRoute,[
+ {id:origin.id,index:origin.index,time:base+21610*1000},
+ {id:waypoint.id,index:waypoint.index,time:waypointTime+96000},
+],true,waypointTime+96000);
+assert.equal(after[0].departureDelta,60);
+assert.equal(after[1].delta,60);
+assert.equal(after.at(-1).arrivalDelta,null);
 const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
 for(const duration of [300,600,1200]){
  const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));

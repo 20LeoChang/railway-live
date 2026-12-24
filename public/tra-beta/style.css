@@ -24,3 +24,5 @@
 .railway-beta2 .v1TimeEntry{display:grid;grid-template-columns:12px 5ch minmax(0,1fr);column-gap:3px;align-items:baseline}
 .railway-beta2 .v1TimeEntry small{margin:0}
 .railway-beta2 .v1TimeEntry b{min-width:0;text-align:right}
+.railway-beta2 .v1PassRow .v1StationName{color:var(--muted);font-size:14px;font-weight:500}
+.railway-beta2 .v1PassRow .v1TimeEntry>span{color:var(--muted);font-size:.9em}

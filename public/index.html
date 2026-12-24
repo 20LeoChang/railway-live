@@ -194670,7 +194670,7 @@ function sharedRows223(ids,plan,progress,observed,showDelay=false,stationName=na
     return ids.map((id,i)=>{const x=plan[i]||{},a=observed.get(id+'|arrival_estimated'),d=observed.get(id+'|departure_estimated');
         const past=Number.isFinite(d)||(Number.isFinite(progress)&&progress>i);
         const time=(label,at,actual,estimate)=>{const delta=estimate??(showDelay&&x.source!=='nominal'&&Number.isFinite(actual)&&Number.isFinite(at)?(actual-at)/1000:null);return `<div class="v1TimeEntry"><small>${label}</small><span>${esc(v1HHMM(at))}</span><b style="color:${v1Color(delta)}">${Number.isFinite(delta)?v1DeltaText(delta):'&nbsp;'}</b></div>`;};
-        return `<div class="v1TripRow ${past?'past':''}"><div class="v1Times">${Number.isFinite(x.pass)?time('通',x.pass,null,x.delta):(i?time('到',x.arr,a):'')+(i<ids.length-1?time('發',x.dep,d):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
+        return `<div class="v1TripRow ${past?'past':''}${Number.isFinite(x.pass)?' v1PassRow':''}"><div class="v1Times">${Number.isFinite(x.pass)?time('通',x.pass,null,x.delta):(i?time('到',x.arr,a,x.arrivalDelta):'')+(i<ids.length-1?time('發',x.dep,d,x.departureDelta):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
     }).join('');
 }
 function sharedTimeline223(line,ids,plan,progress,observed,note,formal=false,{color=C[line][1],stationName=nameOf}={}){
@@ -196211,12 +196211,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3'].includes(requestedVersion)?'3.0beta4':requestedVersion;
-if(['3.0beta1','3.0beta4'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3','3.0beta4'].includes(requestedVersion)?'3.0beta5':requestedVersion;
+if(['3.0beta1','3.0beta5'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta4'){
+ if(traVersion==='3.0beta5'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196230,7 +196230,7 @@ if(['3.0beta1','3.0beta4'].includes(traVersion)){
    if(train)v1Open(train.dataset.platformTrain);
   });
   const metroBack=$('v1Back').onclick, metroTrack=$('v1Track').onclick;
-  const getTRA=()=>traSelection?.read(traDetail&&passing);
+  const getTRA=()=>traSelection?.read(traDetail&&passing,traDetail);
   v1SetPage=page=>{if((page==='map'||page==='search')&&fusion.region!=='trtc')v1OriginalRegion('trtc');if(page==='map')setLine('ALL');setPage(page);notifyPage?.(page);};
   selectTrain=k=>{traSelection=null;traDetail=false;follow=false;$('follow').classList.remove('active');return metroSelect(k);};
   v1Open=k=>{traSelection=null;traDetail=false;return metroOpen(k);};
@@ -196253,7 +196253,7 @@ if(['3.0beta1','3.0beta4'].includes(traVersion)){
    const t=getTRA();
    if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
    const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><b>往 '+esc(t.dest)+'</b></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p></div>';
-   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),passing?'通過站時間依路線里程與表定區間推估，準誤點採目前回報。':'',false,{color:t.color,stationName:t.stationName});
+   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到發偏差依 CTC 紀錄推估；尚無紀錄的欄位留白。'+(passing?' 通過時間在收到 CTC 前依里程及表定區間推估。':''),false,{color:t.color,stationName:t.stationName});
    sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
   };
   $('detail').onclick=e=>{if(e.target.closest('#v1OpenDetail'))traSelection?openTRA():v1Open(regionalSelection22||selected);};
@@ -196302,6 +196302,6 @@ if(['3.0beta1','3.0beta4'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta4'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta5'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>
