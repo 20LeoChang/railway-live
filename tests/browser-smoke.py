@@ -63,7 +63,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -79,8 +79,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9'):
-    assert page.locator('h1 small').inner_text()=='3.0beta9'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10'):
+    assert page.locator('h1 small').inner_text()=='3.0beta10'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -108,7 +108,32 @@ try:
     page.wait_for_selector('[data-station-index]')
     assert page.locator('[data-station-index]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta9':
+    if beta=='3.0beta10':
+     page.locator('[data-page="map"]').click()
+     locate=page.locator('#traLocate')
+     # Permission is already granted, so the dot appears without moving the map.
+     page.wait_for_selector('.tra-me b')
+     assert locate.get_attribute('aria-pressed')=='true'
+     follow=page.locator('#follow')
+     if not follow.evaluate("b => b.classList.contains('active')"):follow.click()
+     locate.click()
+     assert locate.evaluate("b => b.classList.contains('active')")
+     assert not follow.evaluate("b => b.classList.contains('active')")
+     centred='''() => {const m=document.querySelector('#map').getBoundingClientRect(),d=document.querySelector('.tra-me b').getBoundingClientRect();
+      return Math.hypot(d.x+d.width/2-m.x-m.width/2,d.y+d.height/2-m.y-m.height/2)<3;}'''
+     page.wait_for_function(centred,timeout=5000)
+     page.context.set_geolocation({'longitude':121.466,'latitude':25.016,'accuracy':20})
+     page.wait_for_timeout(1500)
+     page.wait_for_function(centred,timeout=5000)
+     page.locator('#fit').click()
+     assert not locate.evaluate("b => b.classList.contains('active')")
+     locate.click()
+     page.wait_for_function(centred,timeout=5000)
+     follow.click()
+     assert not locate.evaluate("b => b.classList.contains('active')")
+     assert page.locator('.tra-me').count()==1
+     follow.click();locate.click();locate.click()
+     assert page.locator('.tra-me').count()==0 and locate.get_attribute('aria-pressed')=='false'
      admin_state={'authorized':False,'override':{}}
      def admin_api(route):
       path=route.request.url.rsplit('/',1)[-1]
@@ -151,7 +176,7 @@ try:
      page.get_by_text('已還原 129 次',exact=True).wait_for()
      assert not admin_state['override']
 
-    print('PASS mobile Beta 9: SSE, map, search, timetable and GPS 5 stations')
+    print('PASS mobile Beta 10: SSE, map, search, timetable and GPS 5 stations')
    else:
     assert page.locator('#traBetaStatus').count()==0
     assert '2.2.6' in page.locator('h1').inner_text()

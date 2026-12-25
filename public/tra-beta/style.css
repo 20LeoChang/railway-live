@@ -35,3 +35,16 @@
 .tra-admin [data-legacy-car][hidden]{display:none}
 .tra-admin fieldset{min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px}
 .tra-admin-car-group{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:6px;margin-bottom:8px}
+.railway-beta2 #traLocate{display:inline-grid;place-items:center}
+.railway-beta2 #traLocate svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.railway-beta2 #traLocate .core{fill:currentColor;stroke:none}
+.railway-beta2 #traLocate[aria-pressed=true]:not(.active){color:#1a73e8}
+#traLocateStatus{position:absolute;z-index:1000;top:58px;right:10px;max-width:calc(100% - 20px);box-sizing:border-box;margin:0;padding:7px 11px;border-radius:10px;background:#24313fe6;color:#fff;font-size:12px}
+#traLocateStatus[hidden]{display:none}
+.tra-me{pointer-events:none}
+.tra-me b{position:absolute;left:-9px;top:-9px;width:18px;height:18px;box-sizing:border-box;border:3px solid #fff;border-radius:50%;background:#1a73e8;box-shadow:0 1px 5px #0006}
+.tra-me i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;background:conic-gradient(from -32deg,#1a73e899 64deg,transparent 0);-webkit-mask:radial-gradient(#000 30%,transparent 70%);mask:radial-gradient(#000 30%,transparent 70%)}
+.tra-me i[hidden]{display:none}
+.tra-me.stale b{background:#8a939d}
+.tra-me.stale i{display:none}
+.railway-beta2 #traLocate.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
