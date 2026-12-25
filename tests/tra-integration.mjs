@@ -22,7 +22,7 @@ for(const e of data.edges){assert(e.length>0&&e.ll.length===e.limits.length&&e.l
   assert(turn(p.at(-2),p.at(-1),q[0],q[1])<90,'station reversal '+ids[i-1]);
  }}
 assert(net.path('0900','7000').length>20);assert(net.path('5120','6000').length===14);assert(net.path('2260','3350').length===1);assert(net.path('1250','3360',1).some(e=>e.e.line==='mountain'));assert(net.path('1250','3360',2).some(e=>e.e.line==='coastal'));
-assert.deepEqual(candidates('1108','129'),['E500_PP']);assert.deepEqual(candidates('1108','113'),['E1000']);assert.deepEqual(candidates('1110','554'),['E500_554']);assert.equal(candidates('1131','2001').length,6);
+assert.deepEqual(candidates('1108','129'),['E500_PP']);for(const no of ['3141','3303','2011','2012','2159','2166'])for(const date of ['2026-12-25','2026-12-30'])assert.deepEqual(candidates('1131',no,'區間',date),['EMU800']);assert.equal(candidates('1131','2004','區間','2026-12-30').length,2);assert.deepEqual(candidates('1108','113'),['E1000']);assert.deepEqual(candidates('1110','554'),['E500_554']);assert.equal(candidates('1131','2001').length,6);
 const rawSchedule={TrainTimetables:[{TrainInfo:{TrainNo:'129',TrainTypeID:'1108',Direction:1,TrainTypeName:{Zh_tw:'自強'}},StopTimes:[{StationID:'1000',DepartureTime:'14:00'},{StationID:'1020',ArrivalTime:'14:10',DepartureTime:'14:11'},{StationID:'1080',ArrivalTime:'14:35',DepartureTime:'14:37'}]}]};
 const s=normalizeTimetable(rawSchedule,day)['129'];
 let ts=now+4*60000;

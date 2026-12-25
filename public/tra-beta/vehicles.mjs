@@ -27,6 +27,8 @@ export const MODELS={
 };
 const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000','110K':'EMU3000','110M':'EMU3000','1103':'DR3100','110F':'DR3100','110D':'DR2800','110E':'DR2900','110B':'EMU1200','110C':'EMU300'};
 const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
+// The rosters disagree on these services; the user settled them as EMU800.
+const emu800=new Set(['3141','3303','2011','2012','2159','2166']);
 export function candidates(type,no,name='',day=''){
  type=String(type);no=String(no);
  if(no==='554')return ['E500_554'];
@@ -35,6 +37,7 @@ export function candidates(type,no,name='',day=''){
  if(pp.has(type))return [e1000.has(no)?'E1000':'E500_PP'];
  if(type.startsWith('111')||/莒光/.test(name))return ['E500_莒光'];
  if(type.startsWith('113')||/區間/.test(name)){
+  if(emu800.has(no))return ['EMU800'];
   const fast=/區間快/.test(name);let opts=null;
   if(day>=effective){if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500800'].includes(no)||groups['500800B'].includes(no))opts=['EMU500_8','EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];}
   if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
