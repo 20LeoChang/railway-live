@@ -1,4 +1,4 @@
-import {effective,groups} from './assignments.mjs';
+import {groups} from './assignments.mjs';
 // Provisional physical parameters for passenger estimates; not certified performance curves.
 // mass (t), power (kW), vmax(km/h), nominal acceleration/brake (m/s²), number of vehicles.
 const make=(mass,power,vmax,acc,brake,n,col=3,extra={})=>({mass,power,vmax,acc,brake,n,col, ...extra});
@@ -27,7 +27,10 @@ export const MODELS={
 };
 const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000','110K':'EMU3000','110M':'EMU3000','1103':'DR3100','110F':'DR3100','110D':'DR2800','110E':'DR2900','110B':'EMU1200','110C':'EMU300'};
 const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
-export function candidates(type,no,name='',day=''){
+const rosterModels={'500':['EMU500_8'],'500x4':['EMU500'],'700':['EMU700'],'800':['EMU800'],'900':['EMU900'],'500600':['EMU500','EMU600']};
+// Services outside the rosters, confirmed by the user by number range.
+const numberRules=[[/^1[12]\d\d$/,['EMU900']],[/^45\d\d$/,['EMU500']],[/^(6629|6630|6676|6677)$/,['EMU500']]];
+export function candidates(type,no,name=''){
  type=String(type);no=String(no);
  if(no==='554')return ['E500_554'];
  if(['1','2'].includes(no)&&/郵輪|環島|莒光/.test(name))return ['E500_環島'];
@@ -35,9 +38,9 @@ export function candidates(type,no,name='',day=''){
  if(pp.has(type))return [e1000.has(no)?'E1000':'E500_PP'];
  if(type.startsWith('111')||/莒光/.test(name))return ['E500_莒光'];
  if(type.startsWith('113')||/區間/.test(name)){
-  const fast=/區間快/.test(name);let opts=null;
-  if(day>=effective){if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500800'].includes(no)||groups['500800B'].includes(no))opts=['EMU500_8','EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];}
-  if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
+  let opts=null;
+  for(const [group,models] of Object.entries(rosterModels))if(groups[group].includes(no))opts=models;
+  opts??=numberRules.find(([pattern])=>pattern.test(no))?.[1]??null;
   return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
  }
  if(type==='1100')return ['DR2800','DR2900','DR3100','EMU1200','EMU300'];
@@ -45,11 +48,22 @@ export function candidates(type,no,name='',day=''){
 }
 // Stations without overhead wires: Neiwan beyond Zhuzhong, Jiji, Pingxi and Shen'ao lines.
 const unwired=/^(120[1-8]|343[1-6]|733[1-6]|736[12])$/;
+// Liujia and Shalun line services always use EMU600 (user rule).
+const emu600=/^(1194|427[12])$/;
 export function modelsFor(schedule,type=schedule.type){
  const manual=schedule.override?.model;
  if(Object.hasOwn(MODELS,manual))return [manual];
- if((String(type).startsWith('113')||/區間/.test(schedule.name))&&schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
- return candidates(type,schedule.no,schedule.name,schedule.day);
+ if(String(type).startsWith('113')||/區間/.test(schedule.name)){
+  if(schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
+  if(schedule.stops?.some(stop=>emu600.test(stop.id)))return ['EMU600'];
+ }
+ return candidates(type,schedule.no,schedule.name);
+}
+const displayNames={DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
+// Public name of the train's model; services that may be several models list up to three.
+export function modelLabel(schedule,type=schedule.type){
+ const models=modelsFor(schedule,type),names=[...new Set(models.map(model=>displayNames[model]??model))];
+ return models.includes('UNKNOWN')||names.length>3?'車型未確認':names.join('／');
 }
 // Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
 export function passOffset(schedule,type=schedule.type){

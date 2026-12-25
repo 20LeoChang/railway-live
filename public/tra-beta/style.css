@@ -48,3 +48,5 @@
 .tra-me.stale b{background:#8a939d}
 .tra-me.stale i{display:none}
 .railway-beta2 #traLocate.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.railway-beta2 .tra-dest{text-align:right}
+.railway-beta2 .tra-dest small{display:block;margin-top:4px;color:var(--muted)}
