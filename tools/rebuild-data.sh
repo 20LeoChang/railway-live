@@ -10,6 +10,7 @@ PY
 python3 tools/build_routes.py data/inputs
 /usr/bin/python3 tools/fallback_geometry.py data/inputs
 python3 tools/enrich-data.py
+python3 tools/build_branches.py data/inputs
 python3 - <<'PY'
 import json
 d=json.load(open('public/tra-beta/network.json'))

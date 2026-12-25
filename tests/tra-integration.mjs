@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
 import {timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
-import {candidates} from '../public/tra-beta/vehicles.mjs';
+import {candidates,modelsFor} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../public/tra-beta/network.json',import.meta.url))),net=new Network(data),day='2026-12-24',base=dateStart(day),now=base+14*3600000;
-assert.equal(data.edges.length,219);assert.equal(Object.keys(data.stations).length,217);
+assert.equal(data.edges.length,247);assert.equal(Object.keys(data.stations).length,245);
 for(const ids of Object.values(data.lines))for(let i=1;i<ids.length;i++)assert(net.path(ids[i-1],ids[i]),'missing mainline');
 for(const e of data.edges){assert(e.length>0&&e.ll.length===e.limits.length&&e.ll.length===e.grade.length);assert(e.ll.flat().every(Number.isFinite));assert(e.grade.every(Number.isFinite));}
 // Trains cannot reverse on the main line, within an edge or while passing a station.
@@ -82,6 +82,23 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  const lost=run(seen,dep+600000);assert.equal(lost.current,seen.current);assert.equal(lost.delay,3);assert.equal(lost.delayKnown,true);
  assert.equal(run({...seen,hidden:true},dep+240000),null);
  assert.throws(()=>normalizeTimetable([{TrainInfo:{TrainNo:'9',SuspendedFlag:1},StopTimes:rawSchedule.TrainTimetables[0].StopTimes}],day));
+}
+{
+ // Branch services share the main line up to the junction and run through without a break.
+ const minutes=list=>list.map(([id,at])=>({id,arr:at*60,dep:at*60+30}));
+ const service=(no,stops)=>({day,no,type:'1131',name:'區間',stops:minutes(stops)});
+ const pingxi=service('4999',[['7362',600],['7361',602],['7360',611],['7350',618],['7330',624],['7331',632],['7332',640],['7333',646],['7334',652],['7335',656],['7336',662]]);
+ const route=net.route(pingxi);
+ assert.deepEqual([...new Set(route.visits.map(v=>v.section))],[0]);assert(route.legs.length===10);
+ assert.deepEqual(modelsFor(pingxi),['DRC1000']);
+ assert.notDeepEqual(modelsFor(service('1999',[['1210',600],['1193',615],['1194',622]])),['DRC1000']);
+ const engine=new Ensemble(route,0,{id:'7362',index:0,time:base+36000000,stop:true},0,'1131',base/1000+36000);
+ engine.advance(base/1000+664*60);
+ const end=engine.result();assert.equal(end.from,'7336');assert.equal(end.validParticles,256);
+ assert(Math.abs(engine.state.stopError[128])<60,"branch arrival "+engine.state.stopError[128]);
+ for(const pair of [['1210','1208'],['1210','1194'],['3430','3436'],['4270','4272']])assert(net.path(...pair));
+ // Main-line trains never detour over a branch.
+ for(const pair of [['1000','4400'],['1000','7000']])assert(net.path(...pair).every(leg=>!['neiwan','liujia','jiji','shalun','pingxi','shenao'].includes(leg.e.line)));
 }
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
 const overnightEast={day,no:'512',stops:[

@@ -43,9 +43,13 @@ export function candidates(type,no,name='',day=''){
  if(type==='1100')return ['DR2800','DR2900','DR3100','EMU1200','EMU300'];
  return ['UNKNOWN'];
 }
+// Stations without overhead wires: Neiwan beyond Zhuzhong, Jiji, Pingxi and Shen'ao lines.
+const unwired=/^(120[1-8]|343[1-6]|733[1-6]|736[12])$/;
 export function modelsFor(schedule,type=schedule.type){
  const manual=schedule.override?.model;
- return Object.hasOwn(MODELS,manual)?[manual]:candidates(type,schedule.no,schedule.name,schedule.day);
+ if(Object.hasOwn(MODELS,manual))return [manual];
+ if((String(type).startsWith('113')||/區間/.test(schedule.name))&&schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
+ return candidates(type,schedule.no,schedule.name,schedule.day);
 }
 // Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
 export function passOffset(schedule,type=schedule.type){
