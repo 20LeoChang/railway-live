@@ -16,7 +16,9 @@ export function ingest(old,raw,schedules,now){
   const key=s.day+':'+no, prev=previous[key];
   if(!routes.has(key))routes.set(key,net.route(s));const route=routes.get(key);
   const matches=route.visits.map((v,i)=>({...v,index:i})).filter(v=>v.id===id);
-  const delay=Math.trunc(Number.isFinite(Number(row.DelayTime))?Number(row.DelayTime):prev?.delay??0);
+  const reportedDelay=typeof row.DelayTime==='number'||(typeof row.DelayTime==='string'&&row.DelayTime.trim())
+   ? Number(row.DelayTime) : NaN;
+  const delay=Math.trunc(Number.isFinite(reportedDelay)?reportedDelay:prev?.delay??0);
   const first=timeAt(s,s.stops[0].dep)+delay*60000;
   const last=timeAt(s,s.stops.at(-1).arr)+delay*60000;
   if(now<first||t>last+7200000||t<first-120000||t<(prev?.current?.time??-Infinity))continue;
@@ -36,7 +38,7 @@ export function ingest(old,raw,schedules,now){
    if(!candidate)candidate=matches.filter(v=>!current||v.index>current.index).sort((a,b)=>a.index-b.index)[0];
    if(!candidate&&prev?.hidden&&(!current||t>current.time))candidate=matches.find(v=>!current||v.index>current.index);
    if(candidate&&(!current||candidate.index!==current.index||prev?.hidden)&&(!current||t>=current.time)){
-    current={id,index:candidate.index,time:t,seen:now,stop:candidate.stop,section:candidate.section};
+    current={id,index:candidate.index,time:t,seen:now,stop:candidate.stop,section:candidate.section,reportedDelay:Number.isFinite(reportedDelay)?reportedDelay:null};
     history=[...history,current].filter(x=>now-x.seen<DAY).slice(-250);
    }
    if(!current||prev?.hidden&&(!candidate||candidate.index===prev.current?.index&&t<=prev.current?.time)){hidden=true;reason='unresolved anchor';}

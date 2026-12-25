@@ -1,21 +1,28 @@
+import {installAdmin} from './admin.mjs';
 import {timetableRows} from './timetable.mjs';
 import {Network} from './routing.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clock=t=>Number.isFinite(t)?new Date(t*1000).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'}):'—';
-function identity(t){
+function identity(t,override){
  const kinds=[
   [/TEMU2000|普悠瑪/,'普悠瑪','#E60021'],[/TEMU1000|太魯閣/,'太魯閣','#F28500'],
   [/EMU3000|新自強/,'新自強','#D84315'],[/DR[0-9]+|柴自強/,'柴自強','#FF6F00'],
   [/莒光/,'莒光','#FF9800'],[/復興/,'復興','#0972B0'],[/區間快/,'區間快','#4BE13A'],
   [/PP|自強/,'自強','#FF6F00'],
  ];
- const [, name, color]=kinds.find(([pattern])=>pattern.test(t.model+' '+t.name))??[null,'區間','#4BE13A'];
- return {name:t.no+'次'+name,color};
+ const [, name, color]=kinds.find(([pattern])=>pattern.test(override?.serviceName||((override?.model||t.model)+' '+t.name)))??[null,'區間','#4BE13A'];
+ return {name:t.no+'次'+(override?.serviceName||name),color};
+}
+function carSummary(edit){
+ return edit?.carGroups?.length
+  ?edit.carGroups.map(({model,count})=>model+' × '+count).join('、')
+  :edit?.carModel;
 }
 export async function install(bridge){
  let network,graph,source,positions=[],layer,routeLayer,lastFrame=0;
  const routeCache=new Map(), histories=new Map();
+ const editFor=t=>schedules.get(t.key)?.override;
  let schedules=new Map(), selectedStation=null, nearest=[],loadedRevision,loadingTimetable=false;
  const stationPanel=document.createElement("section");stationPanel.className="panel";stationPanel.hidden=true;
  const motion=new Map();
@@ -26,6 +33,7 @@ export async function install(bridge){
  const diagnostics=document.createElement('section');
  diagnostics.innerHTML='<h3>臺鐵定位診斷</h3><button type="button">匯出定位資料</button>';
  bridge.more?.append(diagnostics);
+ installAdmin(bridge.more,timetable);
  diagnostics.querySelector('button').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(positions,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='tra-positions.json';link.click();
@@ -69,7 +77,7 @@ export async function install(bridge){
   board.innerHTML='<h3>'+esc(selectedStation.name)+'</h3>'+[0,1].map(direction=>
    '<h4>'+(direction===0?'順行':'逆行')+'</h4>'+
    (arrivals.filter(r=>Number(r.train.direction)===direction).map(({train,at,stopped})=>
-    '<button class="tra-row" data-board-key="'+esc(train.key)+'">'+esc(identity(train).name)+' · 往 '+esc(name(train.dest))+' · '+(stopped?'停靠中':clock(at))+'</button>'
+    '<button class="tra-row" data-board-key="'+esc(train.key)+'">'+esc(identity(train,editFor(train)).name)+' · 往 '+esc(name(train.dest))+' · '+(stopped?'停靠中':clock(at))+'</button>'
    ).join('')||'<p>目前沒有可顯示的列車</p>')
   ).join('');
  }
@@ -102,7 +110,11 @@ export async function install(bridge){
   if(page.hidden)return;
   const q=bridge.query().trim().toLowerCase();
   const trains=[
-   ...positions.map(t=>({id:t.key,title:identity(t).name,type:t.model,consist:t.consist,dest:name(t.dest),line:'臺鐵',tra:true})),
+   ...positions.map(t=>{
+    const edit=editFor(t);
+    return {id:t.key,title:identity(t,edit).name,type:[edit?.model||t.model,carSummary(edit),edit?.frontUnit,edit?.rearUnit].filter(Boolean).join(' · '),
+     consist:edit?.consist||t.consist,dest:name(t.dest),line:'臺鐵',tra:true};
+   }),
    ...bridge.metroTrains(),
   ].filter(t=>!q||[t.title,t.consist,t.type,t.dest,t.line].join(' ').toLowerCase().includes(q));
   const results=byId('traResults');
@@ -129,7 +141,7 @@ export async function install(bridge){
   bridge.selectTRA((passing=false,showDetail=false)=>{
    const t=positions.find(x=>x.key===key);
    if(!t)return null;
-   const title=identity(t);
+   const edit=editFor(t), title=identity(t,edit);
    const schedule=schedules.get(t.key);
    let plan=[];
    if(showDetail&&schedule){
@@ -143,6 +155,10 @@ export async function install(bridge){
    const progress=t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
    const marker=markers.get(key)?.getLatLng();
    return {title:title.name,color:title.color,dest:name(t.dest),position:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
+    equipment:edit?[edit.model||t.model,
+     edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
+     carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
+     edit.consist,edit.carCount?edit.carCount+' 輛':null].filter(Boolean).join(' · '):'',
     speed:t.speed,delay:t.delay*60,label:label(t),ids,plan,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
   },detail);
  }
@@ -155,7 +171,7 @@ export async function install(bridge){
   }
   const seen=new Set();
   for(const t of positions){
-   seen.add(t.key);const c=identity(t).color,html='<div class="trainpin" style="background:'+c+';color:#111">'+esc(t.no)+'</div>';
+   seen.add(t.key);const c=identity(t,editFor(t)).color,html='<div class="trainpin" style="background:'+c+';color:#111">'+esc(t.no)+'</div>';
    let m=markers.get(t.key);
    if(!m){m=L.marker(t.ll,{icon:L.divIcon({html,className:'tra-icon',iconSize:[0,0]}),zIndexOffset:180}).addTo(layer).on('click',()=>select(t.key));markers.set(t.key,m);}
    else{if(!motion.has(t.key))m.setLatLng(t.ll);if(m._html!==html)m.setIcon(L.divIcon({html,className:'tra-icon',iconSize:[0,0]}));}
@@ -174,7 +190,8 @@ export async function install(bridge){
    if(loadedRevision!==tt.scheduleRevision)routeCache.clear();
    loadedRevision=tt.scheduleRevision;
    schedules=new Map(tt.schedules.map(s=>[s.day+':'+s.no,s]));
-   bridge.refreshTRA();renderBoard();
+   if(network&&bridge.map())draw();
+   renderList();bridge.refreshTRA();renderBoard();
   }catch(error){if(!lastFrame)setStatus('等待時刻表：'+error.message);}
   finally{loadingTimetable=false;}
  }

@@ -318,6 +318,9 @@ export class MetroTracker extends DurableObject {
 }
 export default {
   async fetch(request,env){let u=new URL(request.url);
+    if(u.pathname.startsWith('/api/tra-admin/')){
+      return env.TRA_TRACKER.get(env.TRA_TRACKER.idFromName('tra-main')).fetch(request);
+    }
     if(u.pathname==='/api/tra-positions'){
       if(!['GET','POST'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
       return env.TRA_TRACKER.get(env.TRA_TRACKER.idFromName('tra-main')).fetch(request);

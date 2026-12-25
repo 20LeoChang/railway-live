@@ -21,7 +21,7 @@ const early=now-600000;
 assert.equal(Object.keys(ingest(null,raw('1000',early),[s],early).trains).length,0);
 let f=ingest(null,raw('1000',ts),[s],ts);
 const k=day+':129',orig=f.trains[k].current.time;
-f=ingest(f,raw('1000',ts+60000,2),[s],ts+60000);assert.equal(f.trains[k].current.time,orig);assert.equal(f.trains[k].delay,2);
+f=ingest(f,raw('1000',ts+60000,2),[s],ts+60000);assert.equal(f.trains[k].current.time,orig);assert.equal(f.trains[k].delay,2);assert.equal(f.trains[k].history[0].reportedDelay,0);
 const gap=ingest(f,{...raw('1000',ts+90000),TrainLiveBoards:[]},[s],ts+90000);
 assert.equal(gap.trains[k].current.time,orig);
 assert.equal(ingest(f,raw('1010',ts-1000),[s],ts+90000),f);
@@ -62,10 +62,16 @@ assert.equal(before[1].delta,null);
 const waypointTime=before[1].pass;
 const after=timetableRows(proofSchedule,proofRoute,[
  {id:origin.id,index:origin.index,time:base+21610*1000},
+ {id:waypoint.id,index:waypoint.index,time:waypointTime+96000,reportedDelay:3},
+],true,waypointTime+96000);
+assert.equal(after[0].departureDelta,180);
+assert.equal(after[1].delta,180);
+const withoutRawDelay=timetableRows(proofSchedule,proofRoute,[
+ {id:origin.id,index:origin.index,time:base+21610*1000},
  {id:waypoint.id,index:waypoint.index,time:waypointTime+96000},
 ],true,waypointTime+96000);
-assert.equal(after[0].departureDelta,60);
-assert.equal(after[1].delta,60);
+assert.equal(withoutRawDelay[0].departureDelta,null);
+assert.equal(withoutRawDelay[1].delta,null);
 assert.equal(after.at(-1).arrivalDelta,null);
 const interpolationStart=7*3600+48*60;
 const interpolationStops=[{id:'start',arr:interpolationStart,dep:interpolationStart},
@@ -76,19 +82,23 @@ const interpolationVisits=Array.from({length:17},(_,index)=>({
  stop:index===0||index===16,
  arr:interpolationStart+index*60,dep:interpolationStart+index*60,
 }));
-const report=(index,secondsLate)=>({
+const report=(index,secondsLate,reportedDelay)=>({
  id:interpolationVisits[index].id,index,
- time:base+(interpolationStart+index*60+secondsLate)*1000,
+ time:base+(interpolationStart+index*60+secondsLate)*1000,reportedDelay,
 });
 const interpolatedRows=timetableRows(interpolationSchedule,{visits:interpolationVisits},[
- report(1,240),report(1,0),report(1,120),report(7,120),report(14,0),
+ report(1,240,9),report(1,0,1),report(1,120,5),report(7,120,7),report(14,0,0),
 ],true,base+(interpolationStart+20*60)*1000);
 assert.equal(interpolatedRows[1].pass,report(1,0).time-36000);
-assert.equal(interpolatedRows[1].delta,-36);
-assert.deepEqual(interpolatedRows.slice(2,7).map(row=>row.delta),[-16,4,24,44,64]);
+assert.equal(interpolatedRows[1].delta,60);
+assert.deepEqual(interpolatedRows.slice(2,7).map(row=>row.delta),[120,180,240,300,360]);
 assert(interpolatedRows.slice(2,7).every(row=>row.interpolated));
 assert(interpolatedRows.slice(8,14).every(row=>row.delta===null));
 assert.equal(interpolatedRows[15].delta,null);
+const missingRawBound=timetableRows(interpolationSchedule,{visits:interpolationVisits},[
+ report(1,0,1),report(7,120),
+],true,base+(interpolationStart+20*60)*1000);
+assert(missingRawBound.slice(2,7).every(row=>row.delta===null));
 const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
 for(const duration of [300,600,1200]){
  const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));
@@ -109,12 +119,89 @@ class Storage{
  async delete(k){this.m.delete(k);}
  async list({prefix}){return new Map([...this.m].filter(([k])=>k.startsWith(prefix)));}
 }
-const cache=new TraCache({storage:new Storage()},{TDX_CLIENT_ID:'mock',TDX_CLIENT_SECRET:'mock'});
+const adminPassword='local-test-only-password-1234';
+const cache=new TraCache({storage:new Storage()},{
+ TDX_CLIENT_ID:'mock',TDX_CLIENT_SECRET:'mock',TRA_ADMIN_PASSWORD:adminPassword,
+});
 const realFetch=globalThis.fetch, realNow=Date.now;Date.now=()=>ts;let requestURLs=[];
 globalThis.fetch=async(url)=>{requestURLs.push(String(url));if(String(url).includes('/token'))return Response.json({access_token:'mock',expires_in:300});if(String(url).includes('DailyTrainTimetable'))return Response.json(rawSchedule);if(String(url).includes('TrainLiveBoard'))return Response.json(raw('1000',Date.now()));throw Error('Unexpected mock URL');};
 try{
  await cache.tick();const s=await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json();assert.equal(s.trains.length,1);assert.equal(s.trains[0].no,'129');
  const t=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();assert(t.schedules.length>=1);
+ const origin='https://railway.example';
+ let cookie='';
+ const admin=(path,method='GET',body,requestOrigin=origin)=>cache.fetch(new Request(origin+'/api/tra-admin/'+path,{
+  method,headers:{Origin:requestOrigin,Cookie:cookie,'Content-Type':'application/json'},
+  body:body===undefined?undefined:JSON.stringify(body),
+ }));
+ assert.equal((await admin('trains')).status,401);
+ assert.equal((await admin('login','POST',{username:'admin',password:'wrong'})).status,401);
+ const session=await admin('login','POST',{username:'admin',password:adminPassword});
+ assert.equal(session.status,200);
+ assert.match(session.headers.get('Set-Cookie'),/HttpOnly; Secure; SameSite=Strict/);
+ cookie=session.headers.get('Set-Cookie').split(';')[0];
+ const list=await (await admin('trains')).json();
+ assert.equal(list.day,day);
+ assert(list.trains.some(train=>train.no==='129'));
+ const changes={day,no:'129',serviceName:'自強',model:'E1000',carModel:'PPT2000',consist:'E1019',carCount:14};
+ assert.equal((await admin('trains','PUT',changes,'https://other.example')).status,403);
+ assert.equal((await admin('trains','PUT',{...changes,day:'2026-12-23'})).status,400);
+ assert.equal((await admin('trains','PUT',{...changes,no:'999999'})).status,404);
+ assert.equal((await admin('trains','PUT',{...changes,model:'invalid'})).status,400);
+ assert.equal((await admin('trains','PUT',changes)).status,200);
+ const edited=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();
+ const editedSnapshot=await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json();
+ assert.equal(editedSnapshot.scheduleRevision,edited.scheduleRevision);
+ assert.notEqual(t.scheduleRevision,edited.scheduleRevision);
+ assert(edited.schedules.filter(s=>s.day!==day).every(s=>!s.override));
+ const changed=edited.schedules.find(s=>s.day===day&&s.no==='129');
+ assert.equal(changed.override.carModel,'PPT2000');
+ const groups=[{model:'PPT1000',count:4},{model:'ppt2000',count:8}];
+ const units={...changes,frontUnit:'E1019',rearUnit:'E1020',carGroups:groups};
+ assert.equal((await admin('trains','PUT',{...units,carCount:13})).status,400);
+ assert.equal((await admin('trains','PUT',{...units,carGroups:[{model:'PPT1000',count:0}]})).status,400);
+ const grouped=await admin('trains','PUT',units);
+ assert.equal(grouped.status,200);
+ const groupedFields=(await grouped.json()).override;
+ assert.deepEqual(groupedFields.carGroups,[{model:'PPT1000',count:4},{model:'PPT2000',count:8}]);
+ assert.equal(groupedFields.frontUnit,'E1019');
+ assert.equal(groupedFields.rearUnit,'E1020');
+ assert.equal(groupedFields.carModel,undefined);
+ const groupedTimetable=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();
+ assert.deepEqual(groupedTimetable.schedules.find(s=>s.day===day&&s.no==='129').override,groupedFields);
+ const estimated=new Ensemble(net.route(changed),0,s.trains[0].current,0,'1108',ts/1000);
+ assert.deepEqual(estimated.models,['E1000']);
+ assert.equal((await admin('trains','PUT',{...changes,model:'',serviceName:'',carModel:'',consist:'',carCount:null})).status,200);
+ const reset=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();
+ assert(reset.schedules.every(s=>!s.override));
+ assert.equal((await admin('logout','POST')).status,200);
+ assert.equal((await admin('trains')).status,401);
+ const midnight=base+86400000;
+ const nextDay=dateKey(midnight);
+ const overnightSchedule={...changed,override:undefined,stops:[
+  {id:'1000',arr:86100,dep:86100},{id:'1020',arr:90000,dep:90000},
+ ]};
+ await cache.ctx.storage.put('ttrow:'+day+':129',overnightSchedule);
+ await cache.ctx.storage.put('ttrow:'+nextDay+':129',{...overnightSchedule,day:nextDay});
+ await cache.ctx.storage.put('override:'+day+':129',{model:'E1000'});
+ Date.now=()=>midnight+1800000;
+ const afterMidnight=await admin('login','POST',{username:'admin',password:adminPassword});
+ cookie=afterMidnight.headers.get('Set-Cookie').split(';')[0];
+ const overnightList=await (await admin('trains')).json();
+ assert.equal(overnightList.trains.filter(t=>t.no==='129').length,2);
+ assert.equal(overnightList.trains.find(t=>t.day===day).override.model,'E1000');
+ assert.equal((await admin('trains','PUT',{...changes,day,model:'E500_PP'})).status,200);
+ const overnightTimetable=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();
+ assert.equal(overnightTimetable.schedules.find(s=>s.day===day).override.model,'E500_PP');
+ assert.equal(overnightTimetable.schedules.find(s=>s.day===nextDay).override,undefined);
+ Date.now=()=>midnight+7200000;
+ assert.equal((await admin('trains','PUT',changes)).status,400);
+ assert(!(await (await admin('trains')).json()).trains.some(t=>t.day===day));
+ const finishedTimetable=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();
+ assert.equal(finishedTimetable.schedules.find(s=>s.day===day).override,undefined);
+ assert.notEqual(finishedTimetable.scheduleRevision,overnightTimetable.scheduleRevision);
+ Date.now=()=>ts;
+ console.log('PASS TRA admin authentication, origin checks, service-day restriction, overrides and physics model');
  await cache.tick();assert.equal(requestURLs.filter(x=>x.includes('TrainLiveBoard')).length,1);assert(!requestURLs.some(x=>x.includes('top=')));
  let cron=[],metro=0,tra=0;
  const env={TRA_TRACKER:{idFromName:k=>k,get:()=>({fetch:async()=>{tra++;return new Response('ok');}})},TRACKER:{idFromName:k=>k,get:()=>({fetch:async()=>{metro++;return new Response('ok');}})}};

@@ -26,3 +26,12 @@
 .railway-beta2 .v1TimeEntry b{min-width:0;text-align:right}
 .railway-beta2 .v1PassRow .v1StationName{color:var(--muted);font-size:14px;font-weight:500}
 .railway-beta2 .v1PassRow .v1TimeEntry>span{color:var(--muted);font-size:.9em}
+.tra-admin{margin:16px 0;padding:12px;border:1px solid var(--border);border-radius:12px}
+.tra-admin summary{font-weight:600;cursor:pointer}
+.tra-admin form{display:grid;gap:10px}
+.tra-admin form[hidden]{display:none}
+.tra-admin label{display:grid;gap:4px}
+.tra-admin input,.tra-admin select{width:100%;box-sizing:border-box}
+.tra-admin [data-legacy-car][hidden]{display:none}
+.tra-admin fieldset{min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px}
+.tra-admin-car-group{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:6px;margin-bottom:8px}

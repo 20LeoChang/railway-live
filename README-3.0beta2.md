@@ -1,6 +1,6 @@
-# Railway Live 3.0 Beta 6 驗收版
+# Railway Live 3.0 Beta 7 驗收版
 
-網站路徑為 `/?v=3.0beta6`。原有 Beta 2 至 Beta 5 的連結也會載入 Beta 6。正式入口 `/` 仍使用 v2.2.6，舊版臺鐵入口為 `/?v=3.0beta1`。
+網站路徑為 `/?v=3.0beta7`。原有 Beta 2 至 Beta 6 的連結也會載入 Beta 7。正式入口 `/` 仍使用 v2.2.6，舊版臺鐵入口為 `/?v=3.0beta1`。
 
 ## Cloudflare
 
@@ -26,3 +26,9 @@ npm run tra:mac
 - `python tests/browser-smoke.py` 需要 Python Playwright 與 Chromium。它在本機模擬即時資料，啟動 Node 運算程序，測試上傳失敗後恢復、網頁地圖、搜尋、臺鐵時刻表及 GPS 最近五站。
 - 實機驗收包含真實 TDX 的 5226、4738、273，Mac mini 與地震警報同機負載、Cloudflare 上的 SSE 持續性、手機 60 FPS／10 Hz，以及各系統車站和詳情操作。
 - 本版已接通臺鐵地圖、搜尋、時刻表、定位資料匯出。全系統共用詳情、完整粒子診斷與全系統速度顯示頻率仍待完成。
+
+## 臺鐵管理員
+
+在 Cloudflare Worker 設定 Secret `TRA_ADMIN_PASSWORD`（至少 20 字元，建議使用密碼管理器產生），例如執行 `npx wrangler secret put TRA_ADMIN_PASSWORD` 後在提示中輸入。帳號預設為 `admin`，可用 Worker 的 `TRA_ADMIN_USERNAME` 變數自訂。由 Beta 詳情介面的「更多 → 臺鐵車次管理」登入。保留空白表示沿用原資料，「還原此車次」可清除當天的全部修改。
+
+可調整當日班次及仍在運行的跨夜班次的車種名稱、動力車型、前後車頭、分型號的車廂節數、編組與總車輛數。修改以營運日和車次識別，跨夜班次結束後失效。選擇動力車型會切換到專案既有的物理參數；前後車頭、各型號車廂節數、編組與總車輛數用於顯示。初次部署這項功能後，請從同版本目錄重啟 Mac 的臺鐵運算程序。

@@ -196211,12 +196211,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5'].includes(requestedVersion)?'3.0beta6':requestedVersion;
-if(['3.0beta1','3.0beta6'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6'].includes(requestedVersion)?'3.0beta7':requestedVersion;
+if(['3.0beta1','3.0beta7'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta6'){
+ if(traVersion==='3.0beta7'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196252,8 +196252,8 @@ if(['3.0beta1','3.0beta6'].includes(traVersion)){
    if(!traDetail)return metroDetail();
    const t=getTRA();
    if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
-   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><b>往 '+esc(t.dest)+'</b></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p></div>';
-   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到發偏差依 CTC 紀錄推估；尚無紀錄的欄位留白。'+(passing?' 通過站採最早有效 CTC，兩筆紀錄間最多內插 5 個通過站。':''),false,{color:t.color,stationName:t.stationName});
+   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><b>往 '+esc(t.dest)+'</b></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
+   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；尚無紀錄的欄位留白。'+(passing?' 通過時間採最早有效 CTC，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。':''),false,{color:t.color,stationName:t.stationName});
    sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
   };
   $('detail').onclick=e=>{if(e.target.closest('#v1OpenDetail'))traSelection?openTRA():v1Open(regionalSelection22||selected);};
@@ -196302,6 +196302,6 @@ if(['3.0beta1','3.0beta6'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta6'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta7'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>

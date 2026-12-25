@@ -63,7 +63,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -79,8 +79,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6'):
-    assert page.locator('h1 small').inner_text()=='3.0beta6'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7'):
+    assert page.locator('h1 small').inner_text()=='3.0beta7'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -107,7 +107,50 @@ try:
     page.wait_for_selector('[data-station-index]')
     assert page.locator('[data-station-index]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    print('PASS mobile Beta 6: SSE, map, search, timetable and GPS 5 stations')
+    if beta=='3.0beta7':
+     admin_state={'authorized':False,'override':{}}
+     def admin_api(route):
+      path=route.request.url.rsplit('/',1)[-1]
+      method=route.request.method
+      if path=='login':
+       admin_state['authorized']=True
+       route.fulfill(json={'ok':True})
+      elif not admin_state['authorized']:
+       route.fulfill(status=401,json={'error':'請先登入'})
+      elif method=='PUT':
+       body=route.request.post_data_json
+       assert body['day']==day and body['no']=='129'
+       admin_state['override']={key:value for key,value in body.items() if key not in ('day','no') and value}
+       route.fulfill(json={'ok':True,'override':admin_state['override']})
+      else:
+       route.fulfill(json={'day':day,'models':['E500_PP','E1000'],
+        'trains':[{'day':day,'no':'129','name':'自強','override':admin_state['override']}]})
+     page.route('**/api/tra-admin/*',admin_api)
+     page.locator('[data-page="more"]').click()
+     page.get_by_text('臺鐵車次管理',exact=True).click()
+     page.get_by_label('管理員帳號').fill('admin')
+     page.get_by_label('密碼',exact=True).fill('mock-admin-password')
+     page.get_by_role('button',name='登入',exact=True).click()
+     page.get_by_label('動力車型').select_option('E1000')
+     page.get_by_label('前端車頭',exact=False).fill('E1019')
+     page.get_by_label('後端車頭').fill('E1020')
+     page.get_by_role('button',name='新增車廂組').click()
+     page.get_by_role('button',name='新增車廂組').click()
+     first=page.locator('.tra-admin-car-group').nth(0)
+     second=page.locator('.tra-admin-car-group').nth(1)
+     first.get_by_label('車廂型號').fill('PPT1000')
+     first.get_by_label('節數').fill('4')
+     second.get_by_label('車廂型號').fill('PPT2000')
+     second.get_by_label('節數').fill('8')
+     page.get_by_role('button',name='儲存',exact=True).click()
+     page.get_by_text('已儲存 129 次',exact=True).wait_for()
+     assert admin_state['override']=={'model':'E1000','frontUnit':'E1019','rearUnit':'E1020',
+      'carGroups':[{'model':'PPT1000','count':4},{'model':'PPT2000','count':8}]}
+     page.get_by_role('button',name='還原此車次').click()
+     page.get_by_text('已還原 129 次',exact=True).wait_for()
+     assert not admin_state['override']
+
+    print('PASS mobile Beta 7: SSE, map, search, timetable and GPS 5 stations')
    else:
     assert page.locator('#traBetaStatus').count()==0
     assert '2.2.6' in page.locator('h1').inner_text()

@@ -8,7 +8,8 @@ function reconcile(){
  for(const r of feed.trains||[]){
   if(r.hidden||!r.current||Date.now()-r.lastSeen>staleLimit)continue;
   const schedule=schedules.get(r.key);if(!schedule)continue;
-  const revision=JSON.stringify(schedule);let a=active.get(r.key);
+  const {override,...baseSchedule}=schedule;
+  const revision=JSON.stringify([baseSchedule,override?.model]);let a=active.get(r.key);
   if(!a||a.section!==r.current.section||a.type!==r.type||a.revision!==revision){
    const route=net.route(schedule);
    if(!route.visits.some(v=>v.index===r.current.index&&v.id===r.current.id))continue;

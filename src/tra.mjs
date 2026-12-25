@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {Network,normalizeTimetable,dateKey,DAY,timestamp,stationID,chooseService,timeAt} from '../public/tra-beta/routing.mjs';
 import {PositionStream} from './tra-stream.mjs';
+import {traAdmin,canEditRun} from './tra-admin.mjs';
 import {ingest} from './tra-ingest.mjs';
 const API='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/';
 const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'};
@@ -30,10 +31,16 @@ export class TraCache extends DurableObject{
   if(!j.access_token)throw Error('Invalid token response');
   await this.ctx.storage.put('token',{value:j.access_token,expires:Date.now()+Number(j.expires_in||300)*1000});return j.access_token;
  }
- async getSchedules(now,storage){
-  const dates=[dateKey(now),dateKey(now-DAY)],out=[];
-  for(const day of dates){const m=await storage.list({prefix:'ttrow:'+day+':'});out.push(...m.values());}
-  return out;
+ async getSchedules(day,yesterday,storage,overrides){
+  const rows=[];
+  for(const date of [day,yesterday]){
+   const schedules=await storage.list({prefix:'ttrow:'+date+':'});
+   for(const [key,schedule] of schedules){
+    const override=overrides.get('override:'+key.slice('ttrow:'.length));
+    rows.push(override?{...schedule,override}:schedule);
+   }
+  }
+  return rows;
  }
  async tick(){
   const now=Date.now(),meta=await this.ctx.storage.get('meta');
@@ -71,6 +78,9 @@ export class TraCache extends DurableObject{
     await saveLive(storage,next.trains);
     await storage.put('meta',{attempt:now,sourceAt:next.sourceAt,fetchedAt:now});
    });
+   for(const [key] of await this.ctx.storage.list({prefix:'override:'})){
+    if(key.split(':')[1]<dateKey(Date.now()-DAY))await this.ctx.storage.delete(key);
+   }
    // Retain current and previous service day only.
    for(const prefix of ['ttrow:','ttmeta:'])for(const [key] of await this.ctx.storage.list({prefix})){if(![day,yesterday].includes(key.split(':')[1]))await this.ctx.storage.delete(key);}
   }catch(e){
@@ -81,6 +91,7 @@ export class TraCache extends DurableObject{
  }
  async fetch(request){
   const url=new URL(request.url),p=url.pathname;
+  if(p.startsWith('/api/tra-admin/'))return traAdmin(request,this.ctx.storage,this.env,loadLive);
   if(p==='/api/tra-positions')return request.method==='POST'?this.positions.publish(request,this.env.TRA_POSITION_TOKEN):this.positions.subscribe();
   if(p==='/tick'){if(!this.inflight)this.inflight=this.tick().finally(()=>{this.inflight=null;});try{await this.inflight;return response({ok:true});}catch{return response({ok:false},502);}}
   return this.ctx.storage.transaction(async storage=>{
@@ -88,15 +99,29 @@ export class TraCache extends DurableObject{
    if(!meta?.fetchedAt)return response({error:meta?.error||'Waiting for minute cron; configure TDX secrets'},503);
    const now=Date.now(),day=dateKey(now),yesterday=dateKey(now-DAY);
    const m1=await storage.get('ttmeta:'+day),m2=await storage.get('ttmeta:'+yesterday);
-   const scheduleRevision=day+':'+m1?.at+':'+m2?.at;
+
+   const revision=await storage.get('admin:revision')??0;
+   const overrides=p==='/api/tra-timetable'?await storage.list({prefix:'override:'+day+':'}):new Map();
+   const overnight=await storage.list({prefix:'override:'+yesterday+':'});
+   const live=overnight.size?await loadLive(storage):null, activeOvernight=[];
+   for(const [key,override] of overnight){
+    const run=key.slice('override:'.length);
+    const schedule=await storage.get('ttrow:'+run);
+    if(schedule&&canEditRun(schedule,now,live[run])){
+     activeOvernight.push(run);
+     overrides.set(key,override);
+    }
+   }
+   const scheduleRevision=day+':'+m1?.at+':'+m2?.at+':'+revision+':'+activeOvernight.sort().join(',');
+
    if(p==='/api/tra-history'){
     const key=url.searchParams.get('key');
     if(!/^\d{4}-\d{2}-\d{2}:[A-Za-z0-9]+$/.test(key??''))return response({error:'Invalid train key'},400);
     const train=(await loadLive(storage))[key];
-    return response({history:(train?.history??[]).map(({id,index,time})=>({id,index,time}))});
+    return response({history:(train?.history??[]).map(({id,index,time,reportedDelay})=>({id,index,time,reportedDelay}))});
    }
-   if(p==='/api/tra-timetable')return response({scheduleRevision,schedules:await this.getSchedules(now,storage)});
-   if(p==='/api/tra-snapshot')return response({...meta,scheduleRevision,trains:Object.values(await loadLive(storage)).map(r=>({...r,history:r.history.slice(-12)}))});
+   if(p==='/api/tra-timetable')return response({scheduleRevision,schedules:await this.getSchedules(day,yesterday,storage,overrides)});
+   if(p==='/api/tra-snapshot')return response({...meta,scheduleRevision,trains:Object.values(live??await loadLive(storage)).map(r=>({...r,history:r.history.slice(-12)}))});
    return response({error:'Not found'},404);
   });
  }

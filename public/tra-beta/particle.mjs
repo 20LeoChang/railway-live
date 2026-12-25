@@ -41,7 +41,7 @@ export class Profile{
 const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex'];
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
-  this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=candidates(type,route.schedule.no,route.schedule.name,route.schedule.day);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
+  this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));const manualModel=route.schedule.override?.model;this.models=Object.hasOwn(MODELS,manualModel)?[manualModel]:candidates(type,route.schedule.no,route.schedule.name,route.schedule.day);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
   this.state=Object.fromEntries(FIELDS.map(k=>[k,new Float64Array(N)]));this.w=new Float64Array(N).fill(1/N);this.collect=collect;this.crossings=collect?new Map():null;
   this.events=new Map();this.eventSpeed=new Map();this.selected=-1;this.lastSwitch=-Infinity;this.outSince=null;this.smooth=null;
   this.initialize(obs,now);

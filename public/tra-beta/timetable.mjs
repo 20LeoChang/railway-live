@@ -19,7 +19,7 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   }
   previousStop = v;
  }
- const seen = new Map();
+ const seen = new Map(), reportedDelays = new Map();
  for (const entry of history) {
   const indexed = visits[entry.index];
   const matches = indexed?.id === entry.id ? [indexed] : visits.filter(v => v.id === entry.id);
@@ -27,7 +27,10 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   const visit = matches[0];
   const time = entry.time - (visit.stop ? 0 : CTC_PASS_OFFSET_MS);
   const first = seen.get(visit.index);
-  if (first === undefined || (!visit.stop && time < first)) seen.set(visit.index, time);
+  if (first === undefined || (!visit.stop && time < first)) {
+   seen.set(visit.index, time);
+   reportedDelays.set(visit.index, entry.reportedDelay);
+  }
  }
  const interpolated = new Map();
  let previousIndex = null;
@@ -38,6 +41,8 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   previousIndex = v.index;
   if (leftIndex === null || visits[leftIndex].section !== v.section) continue;
   const left = seen.get(leftIndex);
+  const leftDelay = reportedDelays.get(leftIndex), rightDelay = reportedDelays.get(v.index);
+  const hasDelayBounds = Number.isFinite(leftDelay) && Number.isFinite(rightDelay);
   const plannedSpan = times[v.index] - times[leftIndex];
   if (right <= left || plannedSpan <= 0) continue;
   const missing = visits.slice(leftIndex + 1, v.index).filter(point =>
@@ -46,7 +51,10 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   for (const point of missing) {
    const fraction = (times[point.index] - times[leftIndex]) / plannedSpan;
    if (fraction > 0 && fraction < 1) {
-    interpolated.set(point.index, left + (right - left) * fraction);
+    interpolated.set(point.index,{
+     time:left+(right-left)*fraction,
+     delay:hasDelayBounds?leftDelay+(rightDelay-leftDelay)*fraction:null,
+    });
    }
   }
  }
@@ -57,27 +65,29 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
    const scheduled = times[v.index];
    if (showPassing && Number.isFinite(scheduled) && !v.id.startsWith('X-')) {
     const estimate = interpolated.get(v.index);
-    const passage = seenAt ?? estimate;
-    rows.push({id:v.id,pass:passage ?? scheduled,
-     delta:Number.isFinite(passage)?(passage-scheduled)/1000:null,
+    const delay = Number.isFinite(seenAt) ? reportedDelays.get(v.index) : estimate?.delay;
+    rows.push({id:v.id,pass:seenAt ?? estimate?.time ?? scheduled,
+     delta:Number.isFinite(delay)?delay*60:null,
      interpolated:estimate!==undefined});
    }
    continue;
   }
   const arr = times[v.index], dep = base + v.dep * 1000;
-  let nextIndex = v.index + 1;
-  while(visits[nextIndex]?.id.startsWith('X-'))nextIndex++;
-  const next = visits[nextIndex];
-  const nextSeenAt = next?.section === v.section ? seen.get(next.index) : undefined;
-  const expectedNext = next ? times[next.index] : null;
-  // An observed downstream event can support a departure estimate.
-  // The absence of that event leaves departure unknown, even after arrival.
-  const depEstimate = Number.isFinite(seenAt)&&Number.isFinite(nextSeenAt)&&
-   Number.isFinite(expectedNext)&&expectedNext>dep&&nextSeenAt>seenAt
-   ? Math.max(seenAt,nextSeenAt-(expectedNext-dep)) : null;
+  let departureDelta = null;
+  // A later on-route observation confirms departure. Keep the raw API value.
+  if (Number.isFinite(seenAt)) {
+   for (let i = v.index + 1; i < visits.length && visits[i].section === v.section; i++) {
+    if (seen.get(i) > seenAt) {
+     const delay = reportedDelays.get(i);
+     if (Number.isFinite(delay)) departureDelta = delay * 60;
+     break;
+    }
+    if (visits[i].stop) break;
+   }
+  }
   rows.push({id:v.id,arr,dep,
    arrivalDelta:Number.isFinite(seenAt)?(seenAt-arr)/1000:null,
-   departureDelta:Number.isFinite(depEstimate)?(depEstimate-dep)/1000:null});
+   departureDelta});
  }
  // Unsupported stops remain visible in the published order.
  let cursor = 0;
