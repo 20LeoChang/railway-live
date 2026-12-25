@@ -15,6 +15,8 @@ LINES={
  'shenao':['7360','7361','7362'],
 }
 DEFAULT_SPEED={'jiji':45,'pingxi':30,'shenao':40} # untagged ways; 90 elsewhere
+# DTM is ground level: rails are 10 m above it at viaduct stations. No branch station is underground (-15 m).
+ELEVATED={'1191','1192','1193','1194','4271','4272'}
 MAX_TURN=60  # a train cannot reverse at a switch
 def dist(a,b):return math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*math.cos(math.radians((a[0]+b[0])/2)))
 def heading(a,b):return math.degrees(math.atan2((b[1]-a[1])*math.cos(math.radians(a[0])),b[0]-a[0]))
@@ -36,7 +38,7 @@ dtm=json.load(open(BASE/'dtm_samples.json'))
 new=set(s for ids in LINES.values() for s in ids)
 assert not {e['line'] for e in network['edges']}&set(LINES),'Branch lines are already present'
 for k in sorted(new-set(stations)):
- r=names[k];stations[k]={'id':k,'name':r['stationName'],'ll':list(map(float,r['gps'].split())),'height':dtm[r['stationName']],'heightSource':'20m DTM station pixel'}
+ r=names[k];stations[k]={'id':k,'name':r['stationName'],'ll':list(map(float,r['gps'].split())),'height':round(dtm[r['stationName']]+10*(k in ELEVATED),2),'heightSource':'20m DTM station pixel + agreed correction'}
 network['stations']=stations={k:stations[k] for k in sorted(stations)}
 
 def snaps(k):
