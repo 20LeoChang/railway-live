@@ -49,6 +49,8 @@ for u,p in enumerate(coords):
    if dist(p,coords[v])<1.5:conn(u,v,1.5)
 S={r['stationCode']:{'id':r['stationCode'],'name':r['stationName'],'ll':list(map(float,r['gps'].split()))} for r in json.load(open(BASE/'台鐵各車站座標.json'))}
 S['5010']['ll']=[22.652138,120.5028742];S['4420']['ll']=[22.6371277778,120.3260083333]
+# Heping: the published point is the station building, 150 m from the main line beside freight sidings.
+S['7060']['ll']=[24.297988,121.754822]
 S.update({'X-CENTRAL':{'id':'X-CENTRAL','name':'中央號誌','ll':[22.2751,120.7421166667]},'X-PUAN':{'id':'X-PUAN','name':'菩安號誌','ll':[22.2933861111,120.8202]},'X-GUZHUANG':{'id':'X-GUZHUANG','name':'古莊','ll':[22.3456361111,120.8777583333]}})
 def code_range(lo,hi):return sorted(k for k in S if k.isdigit() and int(lo)<=int(k)<=int(hi) and int(k)%10==0)
 west=code_range(900,1250)+['1075','1105'];west=sorted(west)
