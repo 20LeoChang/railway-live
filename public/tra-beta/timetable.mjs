@@ -3,7 +3,7 @@ import {dateStart} from './routing.mjs';
 const CTC_PASS_OFFSET_MS = 36000;
 const MAX_MISSING_PASS_STATIONS = 5;
 
-export function timetableRows(schedule, route, history, showPassing, now = Date.now()) {
+export function timetableRows(schedule, route, history, showPassing, now = Date.now(), planned = new Map()) {
  const base = dateStart(schedule.day);
  const visits = route.visits;
  const times = visits.map(v => v.stop ? base + v.arr * 1000 : null);
@@ -19,6 +19,8 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   }
   previousStop = v;
  }
+ // Distance interpolation above only stands in until the on-time P50 is available.
+ for (const [index, time] of planned) times[index] = time;
  const seen = new Map(), reportedDelays = new Map();
  for (const entry of history) {
   const indexed = visits[entry.index];
@@ -52,7 +54,6 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
    const fraction = (times[point.index] - times[leftIndex]) / plannedSpan;
    if (fraction > 0 && fraction < 1) {
     interpolated.set(point.index,{
-     time:left+(right-left)*fraction,
      delay:hasDelayBounds?leftDelay+(rightDelay-leftDelay)*fraction:null,
     });
    }
@@ -66,7 +67,7 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
    if (showPassing && Number.isFinite(scheduled) && !v.id.startsWith('X-')) {
     const estimate = interpolated.get(v.index);
     const delay = Number.isFinite(seenAt) ? reportedDelays.get(v.index) : estimate?.delay;
-    rows.push({id:v.id,pass:seenAt ?? estimate?.time ?? scheduled,
+    rows.push({id:v.id,pass:scheduled,
      delta:Number.isFinite(delay)?delay*60:null,
      interpolated:estimate!==undefined});
    }
