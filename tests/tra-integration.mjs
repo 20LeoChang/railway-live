@@ -129,6 +129,10 @@ for(const duration of [300,600,1200]){
  console.log('TRA stop',duration,'seconds, P50 error',errors[128].toFixed(2),'valid',p.validParticles);
 }
 let route=net.route(s);let e=new Ensemble(route,0,{id:'1010',index:1,time:ts,stop:false},0,'1108',ts/1000);
+for(const [type,name,model,seconds] of [['1108','自強',undefined,36],['1107','普悠瑪',undefined,40],['1101','太魯閣',undefined,36],['110G','新自強',undefined,36],['1131','區間',undefined,36],['1108','自強','TEMU2000',40],['1107','普悠瑪','E1000',36]]){
+ const schedule={...s,type,name,...(model?{override:{model}}:{})};
+ assert.equal(new Ensemble(net.route(schedule),0,{id:'1010',index:1,time:ts,stop:false},0,type,ts/1000).t,ts/1000-seconds,type+' '+model);
+}
 assert.equal(e.t,ts/1000-36);e.advance(ts/1000);assert(e.result().x>route.visits[1].x);
 assert(e.assimilate({id:'1020',index:route.visits.findIndex(v=>v.id==='1020'),time:ts+120000,stop:true},0,(ts+120000)/1000));assert.equal(e.state.v[0],0);
 assert.equal(ess(new Float64Array(N).fill(1/N)),N);assert.equal(systematic(new Float64Array(N).fill(1/N),()=>0.5).length,N);

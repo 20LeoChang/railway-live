@@ -1,6 +1,6 @@
-import {MODELS,candidates,resistance,traction} from './vehicles.mjs';
+import {MODELS,modelsFor,passOffset,resistance,traction} from './vehicles.mjs';
 import {dateStart} from './routing.mjs';
-export const N=256,DT=.1,OFFSET=36,PERCENTILES=[1,5,10,20,30,40,50,60,70,80,90,95,99,100];
+export const N=256,DT=.1,PERCENTILES=[1,5,10,20,30,40,50,60,70,80,90,95,99,100];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 function rng(seed){let n=seed>>>0||1;return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296;};}
 function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
@@ -41,7 +41,7 @@ export class Profile{
 const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex'];
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
-  this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));const manualModel=route.schedule.override?.model;this.models=Object.hasOwn(MODELS,manualModel)?[manualModel]:candidates(type,route.schedule.no,route.schedule.name,route.schedule.day);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
+  this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
   this.state=Object.fromEntries(FIELDS.map(k=>[k,new Float64Array(N)]));this.w=new Float64Array(N).fill(1/N);this.collect=collect;this.crossings=collect?new Map():null;
   this.events=new Map();this.eventSpeed=new Map();this.selected=-1;this.lastSwitch=-Infinity;this.outSince=null;this.smooth=null;
   this.initialize(obs,now);
@@ -49,7 +49,7 @@ export class Ensemble{
  initialize(obs,now){
   const p=this.p,s=this.state, v=p.visits.find(x=>x.index===obs?.index)||p.visits.find(x=>x.id===obs?.id&&x.section===p.section)||p.visits[0];
   const base=dateStart(this.route.schedule.day)/1000;this.base=base;
-  const anchor=v?.stop?base+v.dep+this.delay:(obs?.time/1000-OFFSET);
+  const anchor=v?.stop?base+v.dep+this.delay:(obs?.time/1000-this.offset);
   let start=Number.isFinite(anchor)?anchor:now;this.t=Math.min(start,now);
   const idx=p.stops.findIndex(stop=>stop.x>v.x+.01);
   for(let i=0;i<N;i++){
@@ -137,7 +137,7 @@ export class Ensemble{
   if(!changed&&oldDelay===this.delay)return false;
   let posteriorSpeed=null;
   if(changed&&!obs.stop){
-   const v=this.events.get(obs.index),target=obs.time/1000-OFFSET;
+   const v=this.events.get(obs.index),target=obs.time/1000-this.offset;
    if(v){const w=normalize(Array.from(v,(x,i)=>Number.isFinite(x)&&this.w[i]>0?Math.log(this.w[i])-.5*((x-target)/15)**2:-Infinity));if(w){
      this.w=w;posteriorSpeed=this.eventSpeed.get(obs.index)?.slice()??null;if(ess(w)<N/2){const idx=systematic(w,this.random);if(posteriorSpeed)posteriorSpeed=Float64Array.from(idx,j=>posteriorSpeed[j]);for(const k of FIELDS)this.state[k]=Float64Array.from(idx,j=>this.state[k][j]);this.model=Array.from(idx,j=>this.model[j]);this.w.fill(1/N);}
     }}
