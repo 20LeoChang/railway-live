@@ -2,7 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {Network,normalizeTimetable,dateKey,DAY,timestamp,stationID,chooseService,timeAt} from '../public/tra-beta/routing.mjs';
 import {PositionStream} from './tra-stream.mjs';
 import {traAdmin,canEditRun} from './tra-admin.mjs';
-import {ingest} from './tra-ingest.mjs';
+import {ingest,MISSING_LIMIT} from './tra-ingest.mjs';
 const API='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/';
 const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'};
 const response=(body,status=200)=>Response.json(body,{headers,status});
@@ -121,7 +121,7 @@ export class TraCache extends DurableObject{
     return response({history:(train?.history??[]).map(({id,index,time,reportedDelay})=>({id,index,time,reportedDelay}))});
    }
    if(p==='/api/tra-timetable')return response({scheduleRevision,schedules:await this.getSchedules(day,yesterday,storage,overrides)});
-   if(p==='/api/tra-snapshot')return response({...meta,scheduleRevision,trains:Object.values(live??await loadLive(storage)).map(r=>({...r,history:r.history.slice(-12)}))});
+   if(p==='/api/tra-snapshot')return response({...meta,scheduleRevision,trains:Object.values(live??await loadLive(storage)).filter(r=>meta.fetchedAt-r.lastSeen<MISSING_LIMIT).map(r=>({...r,history:r.history.slice(-12)}))});
    return response({error:'Not found'},404);
   });
  }

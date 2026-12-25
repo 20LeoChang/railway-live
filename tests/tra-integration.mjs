@@ -39,6 +39,22 @@ f=ingest(f,raw('1000',ts+180000),[s],ts+180000);assert.equal(f.trains[k].current
 f=ingest(f,raw('1020',ts+240000),[s],ts+240000);assert.equal(f.trains[k].current.stop,true);
 f=ingest(f,raw('1193',ts+300000),[s],ts+300000);assert.equal(f.trains[k].hidden,true);
 f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,false);
+{
+ // A train that leaves the live board mid-journey keeps its earlier records.
+ const empty=time=>({...raw('1000',time),TrainLiveBoards:[]}),ids=feed=>feed.trains[k]?.history.map(h=>h.id);
+ let feed=ingest(null,raw('1000',ts),[s],ts);
+ feed=ingest(feed,raw('1010',ts+180000),[s],ts+180000);
+ for(let minute=4;minute<=20;minute++)feed=ingest(feed,empty(ts+minute*60000),[s],ts+minute*60000);
+ assert.deepEqual(ids(feed),['1000','1010']);
+ feed=ingest(feed,raw('1020',ts+21*60000),[s],ts+21*60000);
+ assert.deepEqual(ids(feed),['1000','1010','1020']);
+ const end=base+s.stops.at(-1).arr*1000;
+ assert(ids(ingest(feed,empty(end+3500000),[s],end+3500000)));
+ assert.equal(ids(ingest(feed,empty(end+3700000),[s],end+3700000)),undefined);
+ feed=ingest(feed,raw('1080',end),[s],end);
+ assert(ids(ingest(feed,empty(end+60000),[s],end+60000)));
+ assert.equal(ids(ingest(feed,empty(end+180000),[s],end+180000)),undefined);
+}
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
 const overnightEast={day,no:'512',stops:[
  {id:'0930',arr:89220,dep:89340},{id:'7360',arr:90060,dep:90180},
@@ -155,6 +171,14 @@ globalThis.fetch=async(url)=>{requestURLs.push(String(url));if(String(url).inclu
 try{
  await cache.tick();const s=await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json();assert.equal(s.trains.length,1);assert.equal(s.trains[0].no,'129');
  const t=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();assert(t.schedules.length>=1);
+ {
+  // Kept records stay out of the running-train snapshot but remain readable as history.
+  const meta=await cache.ctx.storage.get('meta');
+  await cache.ctx.storage.put('meta',{...meta,fetchedAt:meta.fetchedAt+180000});
+  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains.length,0);
+  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+k))).json()).history.length,1);
+  await cache.ctx.storage.put('meta',meta);
+ }
  const origin='https://railway.example';
  let cookie='';
  const admin=(path,method='GET',body,requestOrigin=origin)=>cache.fetch(new Request(origin+'/api/tra-admin/'+path,{
