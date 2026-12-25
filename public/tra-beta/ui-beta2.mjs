@@ -1,6 +1,7 @@
 import {installAdmin} from './admin.mjs';
 import {timetableRows} from './timetable.mjs';
 import {Network} from './routing.mjs';
+import {installLocation} from './location.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clock=t=>Number.isFinite(t)?new Date(t*1000).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'}):'—';
@@ -57,6 +58,7 @@ export async function install(bridge){
  diagnostics.innerHTML='<h3>臺鐵定位診斷</h3><button type="button">匯出定位資料</button>';
  bridge.more?.append(diagnostics);
  installAdmin(bridge.more,timetable);
+ const location=installLocation(bridge);
  diagnostics.querySelector('button').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(positions,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='tra-positions.json';link.click();
@@ -237,6 +239,7 @@ export async function install(bridge){
    await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/tra-beta/vendor/leaflet.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});
   }
   if(!bridge.map())bridge.initMap?.();
+  location.resume();
   draw();
   source=new EventSource('/api/tra-positions');
   source.onmessage=e=>{
