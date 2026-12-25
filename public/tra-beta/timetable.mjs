@@ -1,10 +1,10 @@
 import {dateStart} from './routing.mjs';
+import {passOffset} from './vehicles.mjs';
 
-const CTC_PASS_OFFSET_MS = 36000;
 const MAX_MISSING_PASS_STATIONS = 5;
 
 export function timetableRows(schedule, route, history, showPassing, now = Date.now(), planned = new Map()) {
- const base = dateStart(schedule.day);
+ const base = dateStart(schedule.day), offset = passOffset(schedule) * 1000;
  const visits = route.visits;
  const times = visits.map(v => v.stop ? base + v.arr * 1000 : null);
  let previousStop = null;
@@ -27,7 +27,7 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   const matches = indexed?.id === entry.id ? [indexed] : visits.filter(v => v.id === entry.id);
   if (matches.length !== 1 || !Number.isFinite(entry.time) || entry.time > now) continue;
   const visit = matches[0];
-  const time = entry.time - (visit.stop ? 0 : CTC_PASS_OFFSET_MS);
+  const time = entry.time - (visit.stop ? 0 : offset);
   const first = seen.get(visit.index);
   if (first === undefined || (!visit.stop && time < first)) {
    seen.set(visit.index, time);

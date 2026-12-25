@@ -43,6 +43,14 @@ export function candidates(type,no,name='',day=''){
  if(type==='1100')return ['DR2800','DR2900','DR3100','EMU1200','EMU300'];
  return ['UNKNOWN'];
 }
+export function modelsFor(schedule,type=schedule.type){
+ const manual=schedule.override?.model;
+ return Object.hasOwn(MODELS,manual)?[manual]:candidates(type,schedule.no,schedule.name,schedule.day);
+}
+// Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
+export function passOffset(schedule,type=schedule.type){
+ return modelsFor(schedule,type)[0]==='TEMU2000'?40:36;
+}
 export function resistance(m,v,mass){
  const wm=m.wm??mass/m.n,wt=Math.max(0,mass-wm),V=v*3.6;
  let a=1.72*wm+(m.pp?1.74:1.24)*wt,b=.0162*wm+.0069*wt,c=m.pp?.0323+.000313*wt:.0323+.011*(m.n-1);
