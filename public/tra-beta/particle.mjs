@@ -133,7 +133,7 @@ export class Ensemble{
  }
  assimilate(obs,delay,now){
   const oldDelay=this.delay;this.delay=delay*60;
-  const changed=!this.observation||obs.index!==this.observation.index||obs.time!==this.observation.time;
+  const changed=!this.observation||obs.index!==this.observation.index||(!obs.stop&&obs.time!==this.observation.time);
   if(!changed&&oldDelay===this.delay)return false;
   let posteriorSpeed=null;
   if(changed&&!obs.stop){

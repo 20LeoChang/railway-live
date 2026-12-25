@@ -1,6 +1,16 @@
 import {Network,dateKey,DAY,timestamp,stationID,chooseService,timeAt} from '../public/tra-beta/routing.mjs';
 import topology from './tra-topology.json' with {type:'json'};
 const net=new Network(topology);
+const MISSING_LIMIT=120000, BOARDING_WINDOW=300000;
+const FINISH_GRACE=3600000;
+// Trains drop off the board for minutes at a time mid-journey; keep their records until the run is over.
+function keepRecord(record,schedule,now){
+ if(now-record.lastSeen<MISSING_LIMIT)return true;
+ if(!schedule)return now-record.lastSeen<2*FINISH_GRACE;
+ const terminal=schedule.stops.at(-1);
+ if(record.current?.stop&&record.current.id===terminal.id)return false;
+ return now<timeAt(schedule,terminal.arr)+record.delay*60000+FINISH_GRACE;
+}
 export function ingest(old,raw,schedules,now){
  const rows=raw.TrainLiveBoards;if(!Array.isArray(rows))throw Error('Invalid TrainLiveBoard schema');
  const src=timestamp(raw.SrcUpdateTime||raw.UpdateTime);
@@ -11,7 +21,7 @@ export function ingest(old,raw,schedules,now){
   const no=String(row.TrainNo??''), id=stationID(row.StationID), t=timestamp(row.UpdateTime);
   if(!no||id==='0000'||!Number.isFinite(t)||t>now+120000)continue;
   const options=byNo.get(no)||[];
-  const prior=Object.values(previous).find(v=>v.no===no);
+  const prior=Object.values(previous).filter(v=>v.no===no).sort((a,b)=>b.lastSeen-a.lastSeen)[0];
   const s=chooseService(options,row,now,prior);if(!s)continue;
   const key=s.day+':'+no, prev=previous[key];
   if(!routes.has(key))routes.set(key,net.route(s));const route=routes.get(key);
@@ -21,6 +31,14 @@ export function ingest(old,raw,schedules,now){
   const delay=Math.trunc(Number.isFinite(reportedDelay)?reportedDelay:prev?.delay??0);
   const first=timeAt(s,s.stops[0].dep)+delay*60000;
   const last=timeAt(s,s.stops.at(-1).arr)+delay*60000;
+  if(!prev?.current&&(now<first||t<first-120000)){
+   // Not departed yet: keep the reported delay so the train waits at its origin.
+   const planned=timeAt(s,s.stops[0].dep);
+   if(now>=planned-BOARDING_WINDOW&&now<=last&&t>=planned-3600000){
+    trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,current:null,history:[],hidden:false,reason:'waiting',lastSeen:now,sourceAt:src};
+   }
+   continue;
+  }
   if(now<first||t>last+7200000||t<first-120000||t<(prev?.current?.time??-Infinity))continue;
   let current=prev?.current??null,history=prev?.history??[],hidden=false,reason='';
   if(current){
@@ -47,7 +65,8 @@ export function ingest(old,raw,schedules,now){
   // Same-station delay corrections remain independent of event timestamp.
   trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,current,history,hidden,reason,lastSeen:now,sourceAt:src};
  }
- // Tolerate one missing upstream record; expire after two minutes.
- for(const [k,v] of Object.entries(previous))if(!trains[k]&&now-v.lastSeen<120000)trains[k]=v;
+ for(const [k,v] of Object.entries(previous)){
+  if(!trains[k]&&keepRecord(v,byNo.get(v.no)?.find(s=>s.day===v.day),now))trains[k]=v;
+ }
  return {sourceAt:src,fetchedAt:now,trains,sourceUpdateInterval:raw.SrcUpdateInterval??60};
 }
