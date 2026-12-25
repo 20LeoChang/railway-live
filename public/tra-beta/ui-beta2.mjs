@@ -22,6 +22,29 @@ function carSummary(edit){
 export async function install(bridge){
  let network,graph,source,positions=[],layer,routeLayer,lastFrame=0;
  const routeCache=new Map(), histories=new Map();
+ const plans=new Map();
+ let planner=null;
+ function stopPlanner(){
+  if(!planner)return;
+  planner.worker.terminate();plans.delete(planner.key);planner=null;
+ }
+ // On-time P50 passing times for the opened train, computed off the main thread.
+ function planFor(t,schedule,route){
+  if(plans.has(t.key))return plans.get(t.key);
+  stopPlanner();
+  const plan={times:new Map(),state:'pending'};
+  const worker=new Worker(new URL('./planned-worker.mjs',import.meta.url),{type:'module'});
+  const finish=state=>{plan.state=state;worker.terminate();planner=null;bridge.refreshTRA();};
+  plans.set(t.key,plan);planner={worker,key:t.key};
+  worker.onmessage=({data})=>{
+   if(data.done){finish('done');return;}
+   for(const [index,time] of data.passes)plan.times.set(index,time);
+   bridge.refreshTRA();
+  };
+  worker.onerror=event=>{console.error('TRA planned passes',event.message);finish('failed');};
+  worker.postMessage({schedule,route,type:t.type,currentIndex:t.anchor?.index??0});
+  return plan;
+ }
  const editFor=t=>schedules.get(t.key)?.override;
  let schedules=new Map(), selectedStation=null, nearest=[],loadedRevision,loadingTimetable=false;
  const stationPanel=document.createElement("section");stationPanel.className="panel";stationPanel.hidden=true;
@@ -143,12 +166,13 @@ export async function install(bridge){
    if(!t)return null;
    const edit=editFor(t), title=identity(t,edit);
    const schedule=schedules.get(t.key);
-   let plan=[];
+   let plan=[],passPlan=null;
    if(showDetail&&schedule){
     loadHistory(key);
     if(!routeCache.has(key))routeCache.set(key,graph.route(schedule));
     const history=[...(histories.get(key)?.rows??[]),t.anchor].filter(Boolean);
-    plan=timetableRows(schedule,routeCache.get(key),history,passing);
+    if(passing)passPlan=planFor(t,schedule,routeCache.get(key));
+    plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times);
    }
    const ids=plan.map(stop=>stop.id);
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
@@ -159,7 +183,7 @@ export async function install(bridge){
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
      edit.consist,edit.carCount?edit.carCount+' 輛':null].filter(Boolean).join(' · '):'',
-    speed:t.speed,delay:t.delay*60,label:label(t),ids,plan,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
+    speed:t.speed,delay:t.delay*60,label:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
   },detail);
  }
  const markers=new Map();
@@ -187,7 +211,7 @@ export async function install(bridge){
   loadingTimetable=true;
   try {
    const tt=await get('/api/tra-timetable');
-   if(loadedRevision!==tt.scheduleRevision)routeCache.clear();
+   if(loadedRevision!==tt.scheduleRevision){routeCache.clear();stopPlanner();plans.clear();}
    loadedRevision=tt.scheduleRevision;
    schedules=new Map(tt.schedules.map(s=>[s.day+':'+s.no,s]));
    if(network&&bridge.map())draw();

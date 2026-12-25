@@ -4,6 +4,7 @@ import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/r
 import {timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
 import {candidates} from '../public/tra-beta/vehicles.mjs';
+import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
@@ -97,7 +98,21 @@ const report=(index,secondsLate,reportedDelay)=>({
 const interpolatedRows=timetableRows(interpolationSchedule,{visits:interpolationVisits},[
  report(1,240,9),report(1,0,1),report(1,120,5),report(7,120,7),report(14,0,0),
 ],true,base+(interpolationStart+20*60)*1000);
-assert.equal(interpolatedRows[1].pass,report(1,0).time-36000);
+// A passing station keeps its scheduled time; the CTC record only drives the delay.
+assert.equal(interpolatedRows[1].pass,base+(interpolationStart+60)*1000);
+assert.equal(timetableRows(interpolationSchedule,{visits:interpolationVisits},[report(1,0,1)],true,
+ base+(interpolationStart+20*60)*1000,new Map([[1,base+(interpolationStart+75)*1000]]))[1].pass,base+(interpolationStart+75)*1000);
+{
+ const legs=[...plannedPasses(s,net.route(s),s.type)],visits=net.route(s).visits,passes=new Map(legs.flat());
+ assert.equal(passes.size,visits.filter(v=>!v.stop).length);
+ let last=base+visits[0].dep*1000;
+ for(const v of visits.slice(1)){
+  const at=v.stop?base+v.arr*1000+59000:passes.get(v.index);
+  assert(at>last,'P50 order '+v.id);last=v.stop?base+v.dep*1000:at;
+ }
+ // Leg order must not change the result.
+ assert.deepEqual(new Map([...plannedPasses(s,net.route(s),s.type,visits.at(-1).index)].flat()).get(1),passes.get(1));
+}
 assert.equal(interpolatedRows[1].delta,60);
 assert.deepEqual(interpolatedRows.slice(2,7).map(row=>row.delta),[120,180,240,300,360]);
 assert(interpolatedRows.slice(2,7).every(row=>row.interpolated));
