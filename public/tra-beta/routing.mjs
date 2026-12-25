@@ -10,7 +10,7 @@ export function normalizeTimetable(raw,day){
  const out={};
  for(const row of rows){
   const t=row.TrainInfo||row.DailyTrainInfo||row.GeneralTrainInfo||row;
-  const no=String(t.TrainNo??'');if(!no)continue;
+  const no=String(t.TrainNo??'');if(!no||Number(t.SuspendedFlag)===1)continue;
   let prev=0;
   function clock(s){if(typeof s!=='string'||!/^\d{1,2}:\d\d(?::\d\d)?$/.test(s))return null;const a=s.split(':').map(Number);let x=a[0]*3600+a[1]*60+(a[2]||0);while(x<prev)x+=86400;prev=x;return x;}
   const stops=[...(row.StopTimes||row.TrainStopTimes||[])].sort((a,b)=>(a.StopSequence??0)-(b.StopSequence??0)).map(s=>{

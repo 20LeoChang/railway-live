@@ -1,8 +1,7 @@
 import {Network,dateKey,DAY,timestamp,stationID,chooseService,timeAt} from '../public/tra-beta/routing.mjs';
 import topology from './tra-topology.json' with {type:'json'};
 const net=new Network(topology);
-// A train missing from the live board for this long is no longer reported as running.
-export const MISSING_LIMIT=120000;
+const MISSING_LIMIT=120000, BOARDING_WINDOW=300000;
 const FINISH_GRACE=3600000;
 // Trains drop off the board for minutes at a time mid-journey; keep their records until the run is over.
 function keepRecord(record,schedule,now){
@@ -32,6 +31,14 @@ export function ingest(old,raw,schedules,now){
   const delay=Math.trunc(Number.isFinite(reportedDelay)?reportedDelay:prev?.delay??0);
   const first=timeAt(s,s.stops[0].dep)+delay*60000;
   const last=timeAt(s,s.stops.at(-1).arr)+delay*60000;
+  if(!prev?.current&&(now<first||t<first-120000)){
+   // Not departed yet: keep the reported delay so the train waits at its origin.
+   const planned=timeAt(s,s.stops[0].dep);
+   if(now>=planned-BOARDING_WINDOW&&now<=last&&t>=planned-3600000){
+    trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,current:null,history:[],hidden:false,reason:'waiting',lastSeen:now,sourceAt:src};
+   }
+   continue;
+  }
   if(now<first||t>last+7200000||t<first-120000||t<(prev?.current?.time??-Infinity))continue;
   let current=prev?.current??null,history=prev?.history??[],hidden=false,reason='';
   if(current){

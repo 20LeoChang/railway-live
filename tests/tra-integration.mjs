@@ -5,6 +5,7 @@ import {timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
 import {candidates} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
+import {runningRecord} from '../public/tra-beta/running.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
@@ -54,6 +55,33 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  feed=ingest(feed,raw('1080',end),[s],end);
  assert(ids(ingest(feed,empty(end+60000),[s],end+60000)));
  assert.equal(ids(ingest(feed,empty(end+180000),[s],end+180000)),undefined);
+}
+{
+ const route=net.route(s),run=(live,at,active)=>runningRecord(s,()=>route,live,at/1000,active);
+ const dep=base+s.stops[0].dep*1000,end=base+s.stops.at(-1).arr*1000;
+ // Without live data the train appears one minute before departure and runs on time.
+ assert.equal(run(undefined,dep-61000),null);
+ const waiting=run(undefined,dep-60000);
+ assert.equal(waiting.current.index,0);assert.equal(waiting.delayKnown,false);
+ const boarding=new Ensemble(route,0,waiting.current,0,s.type,dep/1000-60);
+ boarding.advance(dep/1000-1);assert.equal(boarding.result().x,0);assert.equal(boarding.result().from,'1000');
+ boarding.advance(dep/1000+180);assert(boarding.result().x>0);
+ // The first live report of the same departure must not restart it.
+ const driven=boarding.result().x;
+ assert.equal(boarding.assimilate({...waiting.current,time:dep+5000},0,dep/1000+180),false);assert.equal(boarding.result().x,driven);
+ assert.equal(run(undefined,base+s.stops[1].dep*1000+60000).current.id,'1020');
+ assert.equal(run(undefined,end+121000),null);
+ // A reported delay holds the train at its origin.
+ const late=ingest(null,raw('1000',dep-60000,10),[s],dep-60000).trains[k];
+ assert.equal(late.current,null);assert.equal(late.delay,10);
+ assert.equal(run(late,dep),null);
+ assert.equal(run({...late,lastSeen:dep+540000},dep+540000).delay,10);
+ // Losing live data continues from the last anchor and delay; hidden trains stay hidden.
+ const seen={key:k,no:'129',day,type:'1108',delay:3,lastSeen:dep+240000,hidden:false,current:{id:'1010',index:1,section:0,time:dep+240000,stop:false}};
+ assert.equal(run(seen,dep+240000),seen);
+ const lost=run(seen,dep+600000);assert.equal(lost.current,seen.current);assert.equal(lost.delay,3);assert.equal(lost.delayKnown,true);
+ assert.equal(run({...seen,hidden:true},dep+240000),null);
+ assert.throws(()=>normalizeTimetable([{TrainInfo:{TrainNo:'9',SuspendedFlag:1},StopTimes:rawSchedule.TrainTimetables[0].StopTimes}],day));
 }
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
 const overnightEast={day,no:'512',stops:[
@@ -172,10 +200,10 @@ try{
  await cache.tick();const s=await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json();assert.equal(s.trains.length,1);assert.equal(s.trains[0].no,'129');
  const t=await (await cache.fetch(new Request('https://internal/api/tra-timetable'))).json();assert(t.schedules.length>=1);
  {
-  // Kept records stay out of the running-train snapshot but remain readable as history.
+  // Kept records stay readable, with the time they were last seen.
   const meta=await cache.ctx.storage.get('meta');
   await cache.ctx.storage.put('meta',{...meta,fetchedAt:meta.fetchedAt+180000});
-  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains.length,0);
+  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains[0].lastSeen,meta.fetchedAt);
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+k))).json()).history.length,1);
   await cache.ctx.storage.put('meta',meta);
  }

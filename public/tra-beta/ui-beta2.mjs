@@ -130,7 +130,7 @@ export async function install(bridge){
  });
  bridge.onQuery?.(renderList);
  const name=id=>network?.stations[id]?.name||id||'—';
- const label=t=>t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
+ const label=t=>t.delayKnown===false?'依時刻表推算':t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
  function renderList(){
   if(page.hidden)return;
   const q=bridge.query().trim().toLowerCase();
@@ -185,7 +185,7 @@ export async function install(bridge){
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
      edit.consist,edit.carCount?edit.carCount+' 輛':null].filter(Boolean).join(' · '):'',
-    speed:t.speed,delay:t.delay*60,label:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
+    speed:t.speed,delay:t.delayKnown===false?null:t.delay*60,label:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
   },detail);
  }
  const markers=new Map();
@@ -244,7 +244,7 @@ export async function install(bridge){
   source=new EventSource('/api/tra-positions');
   source.onmessage=e=>{
    const frame=JSON.parse(e.data),now=performance.now();
-   if(Date.now()-frame.sourceAt>180000||Date.now()-frame.publishedAt>15000)return;
+   if(Date.now()-frame.publishedAt>15000)return;
    const previous=new Map(positions.map(t=>[t.key,t]));
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
@@ -260,7 +260,7 @@ export async function install(bridge){
    }
    lastFrame=Date.now();
    if(frame.scheduleRevision&&frame.scheduleRevision!==loadedRevision)timetable();
-   setStatus(positions.length+' 列'+(frame.pending?'｜推演中 '+frame.pending:''));
+   setStatus(positions.length+' 列'+(frame.pending?'｜推演中 '+frame.pending:'')+(Date.now()-frame.sourceAt>180000?'｜臺鐵資料中斷，依時刻表推算':''));
    draw();renderList();bridge.refreshTRA();renderBoard();
   };
   source.onerror=()=>setStatus('位置連線中斷，正在重新連線');
