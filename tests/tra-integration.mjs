@@ -11,6 +11,14 @@ const data=JSON.parse(fs.readFileSync(new URL('../public/tra-beta/network.json',
 assert.equal(data.edges.length,219);assert.equal(Object.keys(data.stations).length,217);
 for(const ids of Object.values(data.lines))for(let i=1;i<ids.length;i++)assert(net.path(ids[i-1],ids[i]),'missing mainline');
 for(const e of data.edges){assert(e.length>0&&e.ll.length===e.limits.length&&e.ll.length===e.grade.length);assert(e.ll.flat().every(Number.isFinite));assert(e.grade.every(Number.isFinite));}
+// Trains cannot reverse on the main line, within an edge or while passing a station.
+{const heading=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI;
+ const turn=(a,b,c,d)=>Math.abs((heading(c,d)-heading(a,b)+540)%360-180);
+ for(const e of data.edges)for(let i=2;i<e.ll.length;i++)assert(turn(e.ll[i-2],e.ll[i-1],e.ll[i-1],e.ll[i])<90,'track reversal '+e.a+'-'+e.b);
+ for(const ids of Object.values(data.lines))for(let i=2;i<ids.length;i++){
+  const [p,q]=[[ids[i-2],ids[i-1]],[ids[i-1],ids[i]]].map(([a,b])=>{const [l]=net.path(a,b);return l.reverse?[...l.e.ll].reverse():l.e.ll;});
+  assert(turn(p.at(-2),p.at(-1),q[0],q[1])<90,'station reversal '+ids[i-1]);
+ }}
 assert(net.path('0900','7000').length>20);assert(net.path('5120','6000').length===14);assert(net.path('2260','3350').length===1);assert(net.path('1250','3360',1).some(e=>e.e.line==='mountain'));assert(net.path('1250','3360',2).some(e=>e.e.line==='coastal'));
 assert.deepEqual(candidates('1108','129'),['E500_PP']);assert.deepEqual(candidates('1108','113'),['E1000']);assert.deepEqual(candidates('1110','554'),['E500_554']);assert.equal(candidates('1131','2001').length,6);
 const rawSchedule={TrainTimetables:[{TrainInfo:{TrainNo:'129',TrainTypeID:'1108',Direction:1,TrainTypeName:{Zh_tw:'自強'}},StopTimes:[{StationID:'1000',DepartureTime:'14:00'},{StationID:'1020',ArrivalTime:'14:10',DepartureTime:'14:11'},{StationID:'1080',ArrivalTime:'14:35',DepartureTime:'14:37'}]}]};
