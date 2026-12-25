@@ -18,6 +18,9 @@ DEFAULT_SPEED={'jiji':45,'pingxi':30,'shenao':40} # untagged ways; 90 elsewhere
 # DTM is ground level: rails are 10 m above it at viaduct stations. No branch station is underground (-15 m).
 ELEVATED={'1191','1192','1193','1194','4271','4272'}
 MAX_TURN=60  # a train cannot reverse at a switch
+# Curve limits by radius (m): Taroko, Puyuma, other trains, railcars / EMU / E1000 push-pull.
+CURVE_RADIUS=[100,125,150,175,200,225,250,300,350,400,450,500,600,700,800,900,1000]
+CURVE_LIMIT=np.array([[35,35,35,40],[35,35,35,40],[60,40,40,45],[65,45,45,50],[70,60,50,55],[70,60,50,55],[75,65,55,60],[80,70,60,65],[85,75,65,70],[90,80,70,75],[100,90,75,80],[105,95,80,85],[110,100,85,90],[120,115,95,100],[130,120,105,110],[130,130,115,120],[130,130,120,125],[130,130,130,130]])
 def dist(a,b):return math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*math.cos(math.radians((a[0]+b[0])/2)))
 def heading(a,b):return math.degrees(math.atan2((b[1]-a[1])*math.cos(math.radians(a[0])),b[0]-a[0]))
 def turn(a,b,c):return abs((heading(b,c)-heading(a,b)+540)%360-180)
@@ -89,13 +92,14 @@ for line,ids in LINES.items():
   h=gaussian_filter1d(h,max(1,50/ds),mode='nearest');r=1/np.maximum(np.abs(np.gradient(h,ds)) if len(h)>1 else np.zeros(1),1e-7);r=np.r_[r,r[-1]]
   speeds=[v or DEFAULT_SPEED.get(line,90) for v in speeds]
   limit=np.array(speeds)[np.clip(np.searchsorted(cum,ss,side='right')-1,0,len(speeds)-1)]
+  limits=np.minimum(CURVE_LIMIT[np.searchsorted(CURVE_RADIUS,r,side='right')],limit[:,None])
   grade=(stations[b]['height']-stations[a]['height'])/L*1000
   network['edges'].append({'a':a,'b':b,'line':line,'length':round(L,2),'ll':[[round(float(x),6),round(float(y),6)] for x,y in zip(la,lo)],
-   'limits':[[float(v)]*4 for v in limit],'grade':[round(grade,4)]*n,'radius':np.round(np.minimum(r,1e6),1).tolist(),
-   'cant':np.round(np.minimum(105,1.067*limit**2/(.127*r)),2).tolist()})
+   'limits':limits.astype(float).tolist(),'grade':[round(grade,4)]*n,'radius':np.round(np.minimum(r,1e6),1).tolist(),
+   'cant':np.round(np.minimum(105,1.067*limits.mean(axis=1)**2/(.127*r)),2).tolist()})
   s1,s2=dist(stations[a]['ll'],pts[0]),dist(stations[b]['ll'],pts[-1])
   rows.append([line,a,b,'ok',round(L,2),round(s1,2),round(s2,2),round(grade,4)])
-  print(line,stations[a]['name'],stations[b]['name'],round(L),'snap',round(s1),round(s2),'grade',round(grade,1),'speed',limit.min(),limit.max())
+  print(line,stations[a]['name'],stations[b]['name'],round(L),'snap',round(s1),round(s2),'grade',round(grade,1),'speed',limits[:,3].min(),limits[:,3].max(),'curve-limited',f'{np.mean(limits[:,3]<limit):.0%}')
  network['lines'][line]=ids
 json.dump(network,open(OUT/'network.json','w'),ensure_ascii=False,separators=(',',':'))
 with open(OUT/'route-audit.csv','a',newline='') as f:csv.writer(f,lineterminator='\r\n' if b'\r\n' in open(OUT/'route-audit.csv','rb').read() else '\n').writerows(rows)
