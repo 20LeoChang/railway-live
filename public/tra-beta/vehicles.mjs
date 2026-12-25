@@ -39,7 +39,7 @@ export function candidates(type,no,name='',day=''){
  if(type.startsWith('113')||/區間/.test(name)){
   if(emu800.has(no))return ['EMU800'];
   const fast=/區間快/.test(name);let opts=null;
-  if(day>=effective){if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500800'].includes(no)||groups['500800B'].includes(no))opts=['EMU500_8','EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];}
+  if(day>=effective){if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500800'].includes(no))opts=['EMU500_8','EMU800'];else if(groups['500'].includes(no))opts=['EMU500_8'];else if(groups['800'].includes(no))opts=['EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];}
   if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
   return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
  }
