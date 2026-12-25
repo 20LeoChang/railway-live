@@ -59,6 +59,12 @@ export function modelsFor(schedule,type=schedule.type){
  }
  return candidates(type,schedule.no,schedule.name,schedule.day);
 }
+const displayNames={DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
+// Public name of the train's model; services that may be several models list up to three.
+export function modelLabel(schedule,type=schedule.type){
+ const models=modelsFor(schedule,type),names=[...new Set(models.map(model=>displayNames[model]??model))];
+ return models.includes('UNKNOWN')||names.length>3?'車型未確認':names.join('／');
+}
 // Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
 export function passOffset(schedule,type=schedule.type){
  return modelsFor(schedule,type)[0]==='TEMU2000'?40:36;

@@ -2,6 +2,7 @@ import {installAdmin} from './admin.mjs';
 import {timetableRows} from './timetable.mjs';
 import {Network} from './routing.mjs';
 import {installLocation} from './location.mjs';
+import {modelLabel} from './vehicles.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clock=t=>Number.isFinite(t)?new Date(t*1000).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'}):'—';
@@ -185,7 +186,7 @@ export async function install(bridge){
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
      edit.consist,edit.carCount?edit.carCount+' 輛':null].filter(Boolean).join(' · '):'',
-    speed:t.speed,delay:t.delayKnown===false?null:t.delay*60,label:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
+    model:schedule?modelLabel(schedule,t.type):'',speed:t.speed,delay:t.delayKnown===false?null:t.delay*60,label:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
   },detail);
  }
  const markers=new Map();

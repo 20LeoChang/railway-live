@@ -196252,7 +196252,7 @@ if(['3.0beta1','3.0beta14'].includes(traVersion)){
    if(!traDetail)return metroDetail();
    const t=getTRA();
    if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
-   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><b>往 '+esc(t.dest)+'</b></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
+   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><div class="tra-dest"><b>往 '+esc(t.dest)+'</b><small>'+esc(t.model)+'</small></div></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
    const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；尚無紀錄的欄位留白。'+(passing?' 通過時間為準點行駛的模擬 P50，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。'+(t.passState==='pending'?'P50 推算中，未完成的車站暫以距離估計。':t.passState==='failed'?'P50 推算失敗，暫以距離估計。':''):''),false,{color:t.color,stationName:t.stationName});
    sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
   };

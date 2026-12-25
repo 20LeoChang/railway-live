@@ -88,6 +88,7 @@ try:
     page.locator('[data-tra-key]').click()
     page.wait_for_selector('#v1DetailPage:not(.hidden) .v1TripRow')
     assert '到站／發車時刻表' in page.locator('#v1DetailTimeline').inner_text()
+    assert page.locator('.tra-dest').inner_text().split('\n')==['往 桃園','E500 推拉式']
     stops=page.locator('#v1DetailTimeline .v1TripRow').count()
     page.locator('#traPassing').click()
     assert page.locator('#v1DetailTimeline .v1TripRow').count()>stops

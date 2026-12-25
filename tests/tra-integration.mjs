@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
 import {timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
-import {candidates,modelsFor} from '../public/tra-beta/vehicles.mjs';
+import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
@@ -93,6 +93,9 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.deepEqual(modelsFor(pingxi),['DRC1000']);
  for(const [stops,model] of [[['1210','1193','1194'],'EMU600'],[['4220','4270','4272'],'EMU600'],[['4271','4270'],'EMU600'],[['1210','1193','1208'],'DRC1000'],[['1193','1203'],'DRC1000'],[['3430','3436'],'DRC1000'],[['7360','7336'],'DRC1000'],[['7362','7360'],'DRC1000']])
   assert.deepEqual(modelsFor(service('3701',stops.map((id,i)=>[id,600+i*20]))),[model],stops.join());
+ const label=(no,date,type='1131')=>modelLabel({day:date,no,type,name:type==='1131'?'區間':'自強',stops:[]});
+ assert.equal(label('3248','2026-12-25'),'車型未確認');assert.equal(label('3248','2026-12-30'),'EMU500／EMU800');assert.equal(label('3141',day),'EMU800');assert.equal(label('129',day,'1108'),'E500 推拉式');
+ assert.equal(modelLabel(pingxi),'DR1000');
  // Main-line services through a junction and manual choices are unaffected.
  assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
  assert.deepEqual(modelsFor({...service('3701',[['4270',600],['4272',610]]),override:{model:'EMU800'}}),['EMU800']);
