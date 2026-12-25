@@ -30,6 +30,8 @@ const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130'
 // The rosters disagree on these services; the user settled them as EMU800.
 const emu800=new Set(['3141','3303','2011','2012','2159','2166']);
 const rosterModels={'500':['EMU500_8'],'700':['EMU700'],'800':['EMU800'],'900':['EMU900'],'500600':['EMU500','EMU600']};
+// Services outside the rosters, confirmed by the user by number range.
+const numberRules=[[/^1[12]\d\d$/,['EMU900']],[/^45\d\d$/,['EMU500']],[/^(6629|6630|6676|6677)$/,['EMU500']]];
 export function candidates(type,no,name=''){
  type=String(type);no=String(no);
  if(no==='554')return ['E500_554'];
@@ -41,6 +43,7 @@ export function candidates(type,no,name=''){
   if(emu800.has(no))return ['EMU800'];
   const fast=/區間快/.test(name);let opts=null;
   for(const [group,models] of Object.entries(rosterModels))if(groups[group].includes(no))opts=models;
+  opts??=numberRules.find(([pattern])=>pattern.test(no))?.[1]??null;
   if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
   return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
  }
