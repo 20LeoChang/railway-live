@@ -29,6 +29,7 @@ const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000
 const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
 // The rosters disagree on these services; the user settled them as EMU800.
 const emu800=new Set(['3141','3303','2011','2012','2159','2166']);
+const rosterModels={'500':['EMU500_8'],'700':['EMU700'],'800':['EMU800'],'900':['EMU900'],'500600':['EMU500','EMU600']};
 export function candidates(type,no,name=''){
  type=String(type);no=String(no);
  if(no==='554')return ['E500_554'];
@@ -39,7 +40,7 @@ export function candidates(type,no,name=''){
  if(type.startsWith('113')||/區間/.test(name)){
   if(emu800.has(no))return ['EMU800'];
   const fast=/區間快/.test(name);let opts=null;
-  if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500'].includes(no))opts=['EMU500_8'];else if(groups['800'].includes(no))opts=['EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];
+  for(const [group,models] of Object.entries(rosterModels))if(groups[group].includes(no))opts=models;
   if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
   return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
  }
