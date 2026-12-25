@@ -91,7 +91,11 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  const route=net.route(pingxi);
  assert.deepEqual([...new Set(route.visits.map(v=>v.section))],[0]);assert(route.legs.length===10);
  assert.deepEqual(modelsFor(pingxi),['DRC1000']);
- assert.notDeepEqual(modelsFor(service('1999',[['1210',600],['1193',615],['1194',622]])),['DRC1000']);
+ for(const [stops,model] of [[['1210','1193','1194'],'EMU600'],[['4220','4270','4272'],'EMU600'],[['4271','4270'],'EMU600'],[['1210','1193','1208'],'DRC1000'],[['1193','1203'],'DRC1000'],[['3430','3436'],'DRC1000'],[['7360','7336'],'DRC1000'],[['7362','7360'],'DRC1000']])
+  assert.deepEqual(modelsFor(service('3701',stops.map((id,i)=>[id,600+i*20]))),[model],stops.join());
+ // Main-line services through a junction and manual choices are unaffected.
+ assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
+ assert.deepEqual(modelsFor({...service('3701',[['4270',600],['4272',610]]),override:{model:'EMU800'}}),['EMU800']);
  const engine=new Ensemble(route,0,{id:'7362',index:0,time:base+36000000,stop:true},0,'1131',base/1000+36000);
  engine.advance(base/1000+664*60);
  const end=engine.result();assert.equal(end.from,'7336');assert.equal(end.validParticles,256);

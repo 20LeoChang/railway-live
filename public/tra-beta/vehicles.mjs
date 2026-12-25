@@ -45,10 +45,15 @@ export function candidates(type,no,name='',day=''){
 }
 // Stations without overhead wires: Neiwan beyond Zhuzhong, Jiji, Pingxi and Shen'ao lines.
 const unwired=/^(120[1-8]|343[1-6]|733[1-6]|736[12])$/;
+// Liujia and Shalun line services always use EMU600 (user rule).
+const emu600=/^(1194|427[12])$/;
 export function modelsFor(schedule,type=schedule.type){
  const manual=schedule.override?.model;
  if(Object.hasOwn(MODELS,manual))return [manual];
- if((String(type).startsWith('113')||/區間/.test(schedule.name))&&schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
+ if(String(type).startsWith('113')||/區間/.test(schedule.name)){
+  if(schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
+  if(schedule.stops?.some(stop=>emu600.test(stop.id)))return ['EMU600'];
+ }
  return candidates(type,schedule.no,schedule.name,schedule.day);
 }
 // Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
