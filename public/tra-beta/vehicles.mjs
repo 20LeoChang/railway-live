@@ -41,10 +41,9 @@ export function candidates(type,no,name=''){
  if(type.startsWith('111')||/莒光/.test(name))return ['E500_莒光'];
  if(type.startsWith('113')||/區間/.test(name)){
   if(emu800.has(no))return ['EMU800'];
-  const fast=/區間快/.test(name);let opts=null;
+  let opts=null;
   for(const [group,models] of Object.entries(rosterModels))if(groups[group].includes(no))opts=models;
   opts??=numberRules.find(([pattern])=>pattern.test(no))?.[1]??null;
-  if(fast){return opts??['EMU700','EMU800','EMU900'];}
   return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
  }
  if(type==='1100')return ['DR2800','DR2900','DR3100','EMU1200','EMU300'];
