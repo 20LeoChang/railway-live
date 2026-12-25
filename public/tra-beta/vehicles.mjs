@@ -1,4 +1,4 @@
-import {effective,groups} from './assignments.mjs';
+import {groups} from './assignments.mjs';
 // Provisional physical parameters for passenger estimates; not certified performance curves.
 // mass (t), power (kW), vmax(km/h), nominal acceleration/brake (m/s²), number of vehicles.
 const make=(mass,power,vmax,acc,brake,n,col=3,extra={})=>({mass,power,vmax,acc,brake,n,col, ...extra});
@@ -29,7 +29,7 @@ const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000
 const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
 // The rosters disagree on these services; the user settled them as EMU800.
 const emu800=new Set(['3141','3303','2011','2012','2159','2166']);
-export function candidates(type,no,name='',day=''){
+export function candidates(type,no,name=''){
  type=String(type);no=String(no);
  if(no==='554')return ['E500_554'];
  if(['1','2'].includes(no)&&/郵輪|環島|莒光/.test(name))return ['E500_環島'];
@@ -39,7 +39,7 @@ export function candidates(type,no,name='',day=''){
  if(type.startsWith('113')||/區間/.test(name)){
   if(emu800.has(no))return ['EMU800'];
   const fast=/區間快/.test(name);let opts=null;
-  if(day>=effective){if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500800'].includes(no))opts=['EMU500_8','EMU800'];else if(groups['500'].includes(no))opts=['EMU500_8'];else if(groups['800'].includes(no))opts=['EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];}
+  if(groups['700800'].includes(no))opts=['EMU700','EMU800'];else if(groups['500'].includes(no))opts=['EMU500_8'];else if(groups['800'].includes(no))opts=['EMU800'];else if(groups['500600'].includes(no))opts=['EMU500','EMU600'];
   if(fast){const narrowed=opts?.filter(x=>['EMU700','EMU800','EMU900'].includes(x));return narrowed?.length?narrowed:['EMU700','EMU800','EMU900'];}
   return opts||['EMU500','EMU500_8','EMU600','EMU700','EMU800','EMU900'];
  }
@@ -57,7 +57,7 @@ export function modelsFor(schedule,type=schedule.type){
   if(schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
   if(schedule.stops?.some(stop=>emu600.test(stop.id)))return ['EMU600'];
  }
- return candidates(type,schedule.no,schedule.name,schedule.day);
+ return candidates(type,schedule.no,schedule.name);
 }
 const displayNames={DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
 // Public name of the train's model; services that may be several models list up to three.
