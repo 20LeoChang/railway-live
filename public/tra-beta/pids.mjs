@@ -48,13 +48,12 @@ export function viaLine(lines, route, stop) {
  const ahead = route.legs.filter(leg => leg.start >= visit.x - .01);
  // A train ending here is labelled by the mountain or coastal line it arrived on.
  if (!ahead.length) return {mountain: '山', coastal: '海'}[route.legs.at(-1)?.e.line] ?? '-';
- // Badu, the last entry, is where the east line leaves the western one.
- const inEast = east.slice(0, -1).includes(stop.id);
  for (const {a, b, e} of ahead) {
   if (VIA[e.line]) return VIA[e.line];
   if (e.line !== 'east') continue;
   const at = Math.min(east.indexOf(a), east.indexOf(b));
-  if (!inEast || at < hualien) return '東線';
+  // The Yilan line itself is not named, so Taipei to Taitung reads as Beihui.
+  if (at < hualien) return '東線';
   if (at < suao) return '北迴';
  }
  return '-';
