@@ -63,7 +63,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -79,8 +79,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14'):
-    assert page.locator('h1 small').inner_text()=='3.0beta14'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15'):
+    assert page.locator('h1 small').inner_text()=='3.0beta15'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -105,11 +105,43 @@ try:
     assert '129次' in page.locator('#detail .v1Mini').inner_text()
     assert not page.locator('#traBetaPanel').is_visible()
     page.locator('[data-page="station"]').click()
-    page.locator('#traGps').click()
-    page.wait_for_selector('[data-station-index]')
-    assert page.locator('[data-station-index]').count()==5
+    page.wait_for_selector('[data-nearby] [data-station]')
+    assert page.locator('[data-nearby] [data-station]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta14':
+    if beta=='3.0beta15':
+     assert not page.locator('#coreArea').is_visible()
+     page.locator('#traStationSearch').fill('板橋')
+     page.locator('[data-results] [data-kind="tra"]').first.click()
+     board=page.locator('#traPids');row=board.locator('button.tra-pids-row')
+     assert '板橋車站 · 模擬看板' in board.inner_text() and '北上' in board.inner_text()
+     row.first.wait_for();assert row.count()==1 and board.locator('.down button.tra-pids-row').count()==1
+     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','-','準點']
+     fits="[...document.querySelectorAll('#traPids button.tra-pids-row>span')].every(x=>x.scrollWidth<=x.clientWidth+1)"
+     assert page.evaluate(fits)
+     board.get_by_role('button',name='轉為橫式').click()
+     assert page.evaluate("document.querySelector('.tra-pids-stage').className").endswith('turned wide') and page.evaluate(fits)
+     board.get_by_role('button',name='轉為直式').click()
+     row.click();assert not board.is_visible()
+     # A station in the train's timetable opens its board, over the timetable.
+     page.locator('#v1DetailPage [data-trip-station="1080"]').click()
+     assert '桃園車站 · 模擬看板' in board.inner_text()
+     assert row.first.locator('span').all_inner_texts()[-1]=='不載客'
+     page.keyboard.press('Escape');assert page.locator('#v1DetailPage').is_visible();page.locator('#v1Back').click()
+     page.locator('[data-page="station"]').click()
+     page.locator('#traStationSearch').fill('')
+     assert '板橋' in page.locator('[data-recent]').inner_text()
+     page.locator('#traStationPage details',has_text='屏東線').locator('summary').click()
+     assert page.locator('#traStationPage details[open] [data-station]').first.inner_text().startswith('臺鐵')
+     # Metro stations keep their own board, behind a way back.
+     page.locator('#traStationSearch').fill('台北車站')
+     page.locator('[data-results] [data-station="BL12"]').click()
+     assert page.locator('#platformView').is_visible() and page.locator('#platformStation').input_value()=='BL12'
+     page.locator('.tra-metro-head button').click();assert not page.locator('#coreArea').is_visible()
+     page.locator('[data-results] [data-kind="metro"]').first.wait_for()
+     page.locator('#traStationSearch').fill('BR10');page.locator('[data-results] [data-station="BR10"]').click()
+     assert page.locator('#regionalArea').is_visible()
+     page.locator('[data-page="map"]').click();assert page.locator('#coreArea').is_visible() and not page.locator('#traStationPage').is_visible()
+     page.locator('[data-page="station"]').click();assert not page.locator('#coreArea').is_visible()
      page.locator('[data-page="map"]').click()
      locate=page.locator('#traLocate')
      # Permission is already granted, so the dot appears without moving the map.
@@ -177,7 +209,7 @@ try:
      page.get_by_text('已還原 129 次',exact=True).wait_for()
      assert not admin_state['override']
 
-    print('PASS mobile Beta 14: SSE, map, search, timetable and GPS 5 stations')
+    print('PASS mobile Beta 15: SSE, map, search, timetable and GPS 5 stations')
    else:
     assert page.locator('#traBetaStatus').count()==0
     assert '2.2.6' in page.locator('h1').inner_text()

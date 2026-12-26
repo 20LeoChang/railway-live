@@ -6,6 +6,8 @@ import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
 import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
+import {lineStations} from '../public/tra-beta/stations.mjs';
+import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
@@ -22,7 +24,7 @@ for(const e of data.edges){assert(e.length>0&&e.ll.length===e.limits.length&&e.l
   assert(turn(p.at(-2),p.at(-1),q[0],q[1])<90,'station reversal '+ids[i-1]);
  }}
 assert(net.path('0900','7000').length>20);assert(net.path('5120','6000').length===14);assert(net.path('2260','3350').length===1);assert(net.path('1250','3360',1).some(e=>e.e.line==='mountain'));assert(net.path('1250','3360',2).some(e=>e.e.line==='coastal'));
-assert.deepEqual(candidates('1108','129'),['E500_PP']);for(const no of ['3141','3303','2011','2012'])assert.deepEqual(candidates('1131',no,'區間'),['EMU800']);for(const no of ['2159','2166','3143','4225'])assert.deepEqual(candidates('1131',no,'區間'),['EMU900']);for(const no of ['3338','4118','4040'])assert.deepEqual(candidates('1131',no,'區間'),['EMU500']);for(const [no,model] of [['2507','EMU500_8'],['2603','EMU500_8'],['2004','EMU800'],['2131','EMU800']]){assert.deepEqual(candidates('1131',no,'區間','2026-12-26'),[model]);}for(const no of ['3198','3116','2243','3291','3122','3248'])assert.deepEqual(candidates('1131',no,'區間','2026-12-26'),['EMU800']);for(const [no,model] of [['1160','EMU800'],['2123','EMU700'],['2183','EMU700'],['2550','EMU700'],['4035','EMU800'],['1108','EMU900'],['4148','EMU700'],['4232','EMU700']])assert.deepEqual(candidates('1131',no,'區間'),[model]);assert.deepEqual(candidates('1131','1038','區間快'),['EMU700']);for(const [no,model] of [['1104','EMU900'],['1298','EMU900'],['1226','EMU800'],['4503','EMU500'],['4558','EMU500'],['6629','EMU500'],['6677','EMU500']])assert.deepEqual(candidates('1131',no,'區間'),[model]);for(const [no,model,name] of [['4102','EMU500_8'],['1276','EMU500_8'],['2113','EMU900'],['2521','EMU500'],['3140','EMU500_8'],['2503','EMU500'],['4015','EMU500','區間快'],['2134','EMU900'],['4033','EMU900','區間快']])assert.deepEqual(candidates('1131',no,name??'區間'),[model]);assert.deepEqual(candidates('1131','3051','區間快'),['EMU500_8']);assert.equal(candidates('1131','4999','區間快').length,6);assert.deepEqual(candidates('1108','113'),['E1000']);assert.deepEqual(candidates('1110','554'),['E500_554']);assert.equal(candidates('1131','2001').length,6);
+assert.deepEqual(candidates('1108','129'),['E500_PP']);for(const no of ['1','2'])assert.deepEqual(candidates('1108',no,'自強'),['E500_環島']);for(const no of ['3141','3303','2011','2012'])assert.deepEqual(candidates('1131',no,'區間'),['EMU800']);for(const no of ['2159','2166','3143','4225'])assert.deepEqual(candidates('1131',no,'區間'),['EMU900']);for(const no of ['3338','4118','4040'])assert.deepEqual(candidates('1131',no,'區間'),['EMU500']);for(const [no,model] of [['2507','EMU500_8'],['2603','EMU500_8'],['2004','EMU800'],['2131','EMU800']]){assert.deepEqual(candidates('1131',no,'區間','2026-12-26'),[model]);}for(const no of ['3198','3116','2243','3291','3122','3248'])assert.deepEqual(candidates('1131',no,'區間','2026-12-26'),['EMU800']);for(const [no,model] of [['1160','EMU800'],['2123','EMU700'],['2183','EMU700'],['2550','EMU700'],['4035','EMU800'],['1108','EMU900'],['4148','EMU700'],['4232','EMU700']])assert.deepEqual(candidates('1131',no,'區間'),[model]);assert.deepEqual(candidates('1131','1038','區間快'),['EMU700']);for(const [no,model] of [['1104','EMU900'],['1298','EMU900'],['1226','EMU800'],['4503','EMU500'],['4558','EMU500'],['6629','EMU500'],['6677','EMU500']])assert.deepEqual(candidates('1131',no,'區間'),[model]);for(const [no,model,name] of [['4102','EMU500_8'],['1276','EMU500_8'],['2113','EMU900'],['2521','EMU500'],['3140','EMU500_8'],['2503','EMU500'],['4015','EMU500','區間快'],['2134','EMU900'],['4033','EMU900','區間快']])assert.deepEqual(candidates('1131',no,name??'區間'),[model]);assert.deepEqual(candidates('1131','3051','區間快'),['EMU500_8']);assert.equal(candidates('1131','4999','區間快').length,6);assert.deepEqual(candidates('1108','113'),['E1000']);assert.deepEqual(candidates('1110','554'),['E500_554']);assert.equal(candidates('1131','2001').length,6);
 const rawSchedule={TrainTimetables:[{TrainInfo:{TrainNo:'129',TrainTypeID:'1108',Direction:1,TrainTypeName:{Zh_tw:'自強'}},StopTimes:[{StationID:'1000',DepartureTime:'14:00'},{StationID:'1020',ArrivalTime:'14:10',DepartureTime:'14:11'},{StationID:'1080',ArrivalTime:'14:35',DepartureTime:'14:37'}]}]};
 const s=normalizeTimetable(rawSchedule,day)['129'];
 let ts=now+4*60000;
@@ -106,6 +108,56 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  for(const pair of [['1210','1208'],['1210','1194'],['3430','3436'],['4270','4272']])assert(net.path(...pair));
  // Main-line trains never detour over a branch.
  for(const pair of [['1000','4400'],['1000','7000']])assert(net.path(...pair).every(leg=>!['neiwan','liujia','jiji','shalun','pingxi','shenao'].includes(leg.e.line)));
+}
+{
+ const at=base/1000+s.stops[1].dep,station=s.stops[1].id,list=(positions,now,direction)=>departures([s],positions,station,now,direction);
+ const train={key:day+':129',delay:4,from:'1010',to:'1020',next:'1020',eta:at+200};
+ // No live data: listed at its timetable time until it leaves.
+ assert.equal(list([],at-600)[0].planned,at);assert.equal(statusText(list([],at-600)[0]),'準點');assert.equal(list([],at+31).length,0);
+ // Live: a late train stays listed, then arrives, stops and disappears.
+ assert.equal(statusText(list([train],at+100)[0]),'晚4分');
+ assert.equal(statusText(list([train],at+150)[0]),'進站中');
+ assert.equal(statusText(list([{...train,from:station,to:null,next:'1080'}],at+230)[0]),'停靠中');
+ assert.equal(list([{...train,from:station,to:'1080',next:'1080'}],at+260).length,0);
+ assert.equal(statusText(list([{...train,delay:0,delayKnown:false}],at-600)[0]),'準點');
+ // Order follows timetable plus delay: 129 due +4 min comes after an on-time train due +2 min.
+ const other={...s,no:'131',stops:s.stops.map(stop=>({...stop,arr:stop.arr+120,dep:stop.dep+120}))};
+ assert.deepEqual(departures([s,other],[train],station,at-600).map(row=>row.schedule.no),['131','129']);
+ // A train ending here takes no passengers, however late, and leaves the list after arriving.
+ const last=s.stops.at(-1),end=base/1000+last.arr,ending=(positions,now)=>departures([s],positions,last.id,now);
+ assert.equal(statusText(ending([],end-600)[0]),'不載客');assert.equal(ending([],end-600)[0].planned,end);
+ assert.equal(statusText(ending([{...train,next:last.id,eta:end+240}],end+60)[0]),'不載客');
+ assert.equal(ending([],end+31).length,0);
+}
+{
+ const id=name=>Object.values(data.stations).find(s=>s.name===name).id;
+ const via=(tripLine,names)=>{
+  const stops=names.map((name,i)=>({id:id(name),arr:i*14400,dep:i*14400+60})),route=net.route({day,no:'1',tripLine,stops});
+  return names.map((name,i)=>name+viaLine(data.lines,route,stops[i])).join(' ');
+ };
+ assert.equal(via(1,['花蓮','宜蘭','臺北','彰化','潮州']),'花蓮北迴 宜蘭山 臺北山 彰化- 潮州-');
+ assert.equal(via(2,['花蓮','宜蘭','臺北','彰化','潮州']),'花蓮北迴 宜蘭海 臺北海 彰化- 潮州-');
+ assert.equal(via(0,['臺北','八堵','宜蘭','花蓮','臺東']),'臺北北迴 八堵北迴 宜蘭北迴 花蓮東線 臺東-');
+ assert.equal(via(0,['臺東','花蓮','宜蘭','樹林']),'臺東東線 花蓮北迴 宜蘭宜蘭 樹林-');
+ assert.equal(via(1,['高雄','臺中','臺北','花蓮']),'高雄山 臺中山 臺北北迴 花蓮-');
+ assert.equal(via(0,['臺南','高雄','臺東']),'臺南南迴 高雄南迴 臺東-');
+ assert.equal(via(0,['臺北','基隆']),'臺北- 基隆-');
+ assert.equal(via(0,['臺北','宜蘭']),'臺北宜蘭 宜蘭-');
+ assert.equal(via(0,['樹林','瑞芳']),'樹林宜蘭 瑞芳-');
+ assert.equal(via(0,['臺北','羅東','蘇澳']),'臺北宜蘭 羅東宜蘭 蘇澳-');
+ assert.equal(via(0,['蘇澳','蘇澳新','宜蘭','瑞芳','八堵','臺北','樹林']),'蘇澳宜蘭 蘇澳新宜蘭 宜蘭宜蘭 瑞芳宜蘭 八堵- 臺北- 樹林-');
+ assert.equal(via(0,['蘇澳','宜蘭','八堵']),'蘇澳宜蘭 宜蘭宜蘭 八堵-');
+ assert.equal(via(1,['蘇澳','宜蘭','臺北','彰化']),'蘇澳山 宜蘭山 臺北山 彰化山');
+ assert.equal(via(0,['七堵','菁桐']),'七堵平溪 菁桐-');
+ assert.equal(via(1,['彰化','臺中','豐原']),'彰化山 臺中山 豐原山');
+ assert.equal(via(0,['新竹','竹中','內灣']),'新竹內灣 竹中內灣 內灣-');
+}
+{
+ const ids=line=>lineStations(data,line),east=['','east',null,'7000'];
+ assert.deepEqual([ids(['','south','4400',null]).at(0),ids(['','south','4400',null]).at(-1)].map(id=>data.stations[id].name),['高雄','枋寮']);
+ assert.deepEqual([ids(east).at(0),ids(east).at(-1)].map(id=>data.stations[id].name),['臺東','花蓮']);
+ assert(ids(['','southlink']).every(id=>!id.startsWith('X-')));
+ assert.equal(data.stations['7130'].name,'蘇澳新');
 }
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
 const overnightEast={day,no:'512',stops:[

@@ -2,11 +2,13 @@ import {installAdmin} from './admin.mjs';
 import {timetableRows} from './timetable.mjs';
 import {Network} from './routing.mjs';
 import {installLocation} from './location.mjs';
-import {modelLabel} from './vehicles.mjs';
+import {modelLabel,modelsFor} from './vehicles.mjs';
+import {installPids} from './pids.mjs';
+import {installStations} from './stations.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const clock=t=>Number.isFinite(t)?new Date(t*1000).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'}):'—';
 function identity(t,override){
+ if(['1','2'].includes(t.no)&&!override?.serviceName)return {name:t.no+'次環島之星',kind:'環島之星',color:'#FF6F00'};
  const kinds=[
   [/TEMU2000|普悠瑪/,'普悠瑪','#E60021'],[/TEMU1000|太魯閣/,'太魯閣','#F28500'],
   [/EMU3000|新自強/,'新自強','#D84315'],[/DR[0-9]+|柴自強/,'柴自強','#FF6F00'],
@@ -14,7 +16,7 @@ function identity(t,override){
   [/PP|自強/,'自強','#FF6F00'],
  ];
  const [, name, color]=kinds.find(([pattern])=>pattern.test(override?.serviceName||((override?.model||t.model)+' '+t.name)))??[null,'區間','#4BE13A'];
- return {name:t.no+'次'+(override?.serviceName||name),color};
+ return {name:t.no+'次'+(override?.serviceName||name),kind:override?.serviceName||name,color};
 }
 function carSummary(edit){
  return edit?.carGroups?.length
@@ -48,83 +50,37 @@ export async function install(bridge){
   return plan;
  }
  const editFor=t=>schedules.get(t.key)?.override;
- let schedules=new Map(), selectedStation=null, nearest=[],loadedRevision,loadingTimetable=false;
- const stationPanel=document.createElement("section");stationPanel.className="panel";stationPanel.hidden=true;
+ let schedules=new Map(), loadedRevision,loadingTimetable=false;
  const motion=new Map();
  const status=document.createElement('div');status.id='traBetaStatus';status.className='tra-beta-status';status.innerHTML='<span>臺鐵載入中…</span><button type="button" id="traFit">全島</button>';
  const page=document.createElement('section');page.id='traBetaPanel';page.hidden=true;page.className='panel';page.innerHTML='<div id="traResults"></div>';
- bridge.root.after(status,stationPanel);
+ bridge.root.after(status);
  bridge.searchRoot.after(page);
  const diagnostics=document.createElement('section');
  diagnostics.innerHTML='<h3>臺鐵定位診斷</h3><button type="button">匯出定位資料</button>';
  bridge.more?.append(diagnostics);
  installAdmin(bridge.more,timetable);
  const location=installLocation(bridge);
+ const pids=installPids({
+  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,route:schedule=>graph.route(schedule),name:id=>name(id),
+  kind:({schedule,train})=>{const {kind,color}=identity(train??{...schedule,model:modelsFor(schedule)[0]},schedule.override);return {name:kind,color};},
+  open:key=>select(key,true),
+ });
  diagnostics.querySelector('button').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(positions,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='tra-positions.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- stationPanel.innerHTML='<div class="row spread"><b>附近 5 個車站</b><button type="button" id="traGps">使用 GPS</button></div><input id="traStationSearch" aria-label="搜尋車站" placeholder="搜尋車站"><p id="traGpsStatus" role="status"></p><div id="traStations"></div><div id="traBoard"></div>';
- const stationData=()=>[
-  ...Object.values(network?.stations??{}).filter(s=>!s.id.startsWith('X-')).map(s=>({...s,line:'臺鐵',system:'tra',color:'#080981'})),
-  ...(bridge.stations?.()??[]),
- ];
- function renderStations(){
-  const q=byId('traStationSearch').value.trim();
-  const list=q?stationData().filter(s=>s.name?.includes(q)||s.id.includes(q)).slice(0,30):nearest;
-  byId('traStations').innerHTML=list.map((s,i)=>'<button class="tra-row tra-station-row" data-station-index="'+i+'"><span class="tra-station-icon" style="background:'+esc(s.color||'#0875af')+'" aria-hidden="true">▣</span><span><b>'+esc(s.name)+'</b><small style="color:'+esc(s.color||'#0875af')+'">'+esc(s.line)+'</small></span><span>'+(s.distance==null?'':s.distance<1000?Math.round(s.distance)+' m':(s.distance/1000).toFixed(2)+' km')+'　›</span></button>').join('');
-  byId('traStations').onclick=e=>{
-   const button=e.target.closest('[data-station-index]');if(!button)return;
-   const station=list[Number(button.dataset.stationIndex)];
-   selectedStation=station.system==='tra'?station:null;
-   if(!selectedStation)bridge.openStation?.(station.id);
-   renderBoard();
-  };
- }
- function renderBoard(){
-  const board=byId('traBoard');
-  bridge.stationRoot.classList.toggle('tra-board-selected',!!selectedStation);
-  if(!selectedStation){board.replaceChildren();return;}
-  const now=Date.now()/1000;
-  const arrivals=positions.flatMap(train=>{
-   const schedule=schedules.get(train.key);
-   const base=Date.parse(schedule?.day+'T00:00:00+08:00')/1000;
-   const stops=schedule?.stops??[];
-   const next=stops.findIndex(stop=>stop.id===train.next);
-   return stops.flatMap((stop,i)=>{
-    if(stop.id!==selectedStation.id)return [];
-    if(!train.to&&train.from===stop.id)return [{train,at:now,stopped:true}];
-    if(next>=0&&i<next)return [];
-    const at=i===next&&Number.isFinite(train.eta)?train.eta:base+stop.arr+train.delay*60;
-    return at>=now?[{train,at}]:[];
-   });
-  }).sort((a,b)=>a.at-b.at);
-  board.innerHTML='<h3>'+esc(selectedStation.name)+'</h3>'+[0,1].map(direction=>
-   '<h4>'+(direction===0?'順行':'逆行')+'</h4>'+
-   (arrivals.filter(r=>Number(r.train.direction)===direction).map(({train,at,stopped})=>
-    '<button class="tra-row" data-board-key="'+esc(train.key)+'">'+esc(identity(train,editFor(train)).name)+' · 往 '+esc(name(train.dest))+' · '+(stopped?'停靠中':clock(at))+'</button>'
-   ).join('')||'<p>目前沒有可顯示的列車</p>')
-  ).join('');
- }
- byId('traBoard').onclick=e=>{const b=e.target.closest('[data-board-key]');if(b)select(b.dataset.boardKey,true);};
- byId('traStationSearch').oninput=renderStations;
- byId('traGps').onclick=()=>{
-  const state=byId('traGpsStatus');
-  if(!navigator.geolocation){state.textContent='目前無法使用 GPS';return;}
-  state.textContent='正在取得位置';
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-   nearest=stationData().filter(s=>s.ll?.every(Number.isFinite)).map(s=>{
-    const rad=Math.PI/180;
-    const a=Math.sin((s.ll[0]-coords.latitude)*rad/2)**2+
-     Math.cos(coords.latitude*rad)*Math.cos(s.ll[0]*rad)*Math.sin((s.ll[1]-coords.longitude)*rad/2)**2;
-    return {...s,distance:12742000*Math.asin(Math.sqrt(Math.min(1,a)))};
-   }).sort((a,b)=>a.distance-b.distance).slice(0,5);
-   state.textContent='';byId('traStationSearch').value='';renderStations();
-  },()=>{state.textContent='無法取得位置，可手動搜尋車站';},{timeout:10000,maximumAge:30000});
- };
+ const stations=installStations(bridge,{
+  esc,network:()=>network,schedules:()=>schedules.values(),positions:()=>positions,name:id=>name(id),openTRA:station=>pids.show(station),
+ });
+ // Tapping a station in a train's timetable opens that station.
+ bridge.onTripStation?.((id,tra)=>{
+  if(!tra){bridge.closeDetail();bridge.showStations();stations.open(id);return;}
+  if(network?.stations[id]&&!id.startsWith('X-'))pids.show(network.stations[id]);
+ });
  bridge.onPage?.(current=>{
-  stationPanel.hidden=current!=='station';
+  stations.page(current);
   status.hidden=current!=='map';
   page.hidden=current!=='search';
   if(current==='search')renderList();
@@ -195,6 +151,11 @@ export async function install(bridge){
   if(!layer){routeLayer=L.layerGroup().addTo(map);layer=L.layerGroup().addTo(map);
    for(const e of network.edges)L.polyline(e.ll,{color:'#080981',weight:4,opacity:.82,interactive:false,smoothFactor:1}).addTo(routeLayer);
    for(const s of Object.values(network.stations))if(!s.id.startsWith('X-'))L.circleMarker(s.ll,{radius:2.2,color:'#687381',weight:1,fillColor:'#fff',fillOpacity:1}).bindTooltip(esc(s.name)).addTo(routeLayer);
+   // Generous tap targets, only once stations are far enough apart to aim at.
+   const targets=L.layerGroup(Object.values(network.stations).filter(s=>!s.id.startsWith('X-')).map(s=>
+    L.circleMarker(s.ll,{radius:15,stroke:false,fillOpacity:0,className:'tra-station-target'}).bindTooltip(esc(s.name)).on('click',()=>pids.show(s))));
+   const toggle=()=>map.getZoom()>=12?targets.addTo(map):targets.remove();
+   map.on('zoomend',toggle);toggle();
   }
   const seen=new Set();
   for(const t of positions){
@@ -218,7 +179,7 @@ export async function install(bridge){
    loadedRevision=tt.scheduleRevision;
    schedules=new Map(tt.schedules.map(s=>[s.day+':'+s.no,s]));
    if(network&&bridge.map())draw();
-   renderList();bridge.refreshTRA();renderBoard();
+   renderList();bridge.refreshTRA();
   }catch(error){if(!lastFrame)setStatus('等待時刻表：'+error.message);}
   finally{loadingTimetable=false;}
  }
@@ -262,13 +223,13 @@ export async function install(bridge){
    lastFrame=Date.now();
    if(frame.scheduleRevision&&frame.scheduleRevision!==loadedRevision)timetable();
    setStatus(positions.length+' 列'+(frame.pending?'｜推演中 '+frame.pending:'')+(Date.now()-frame.sourceAt>180000?'｜臺鐵資料中斷，依時刻表推算':''));
-   draw();renderList();bridge.refreshTRA();renderBoard();
+   draw();renderList();bridge.refreshTRA();
   };
   source.onerror=()=>setStatus('位置連線中斷，正在重新連線');
   setInterval(()=>{
    if(lastFrame&&Date.now()-lastFrame>15000){
     setStatus('等待 Mac mini 回傳');
-    if(Date.now()-lastFrame>180000&&positions.length){positions=[];motion.clear();draw();renderList();bridge.refreshTRA();renderBoard();}
+    if(Date.now()-lastFrame>180000&&positions.length){positions=[];motion.clear();draw();renderList();bridge.refreshTRA();}
    }
   },1000);
   setInterval(timetable,60000);

@@ -33,7 +33,8 @@ const numberRules=[[/^1[12]\d\d$/,['EMU900']],[/^45\d\d$/,['EMU500']],[/^(6629|6
 export function candidates(type,no,name=''){
  type=String(type);no=String(no);
  if(no==='554')return ['E500_554'];
- if(['1','2'].includes(no)&&/郵輪|環島|莒光/.test(name))return ['E500_環島'];
+ // Trains 1 and 2 are always the Formosa Express, whatever type the feed gives.
+ if(no==='1'||no==='2')return ['E500_環島'];
  if(byID[type])return [byID[type]];
  if(pp.has(type))return [e1000.has(no)?'E1000':'E500_PP'];
  if(type.startsWith('111')||/莒光/.test(name))return ['E500_莒光'];
