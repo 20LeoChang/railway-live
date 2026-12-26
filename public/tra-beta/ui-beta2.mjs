@@ -64,7 +64,7 @@ export async function install(bridge){
  installAdmin(bridge.more,timetable);
  const location=installLocation(bridge);
  const pids=installPids({
-  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,route:schedule=>graph.route(schedule),name:id=>name(id),
+  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,route:schedule=>graph.route(schedule),cancelled:()=>cancelled,name:id=>name(id),
   kind:({schedule,train})=>{const {kind,color}=identity(train??{...schedule,model:modelsFor(schedule)[0]},schedule.override);return {name:kind,color};},
   open:key=>select(key,true),
  });
@@ -73,7 +73,7 @@ export async function install(bridge){
   const link=document.createElement('a');link.href=url;link.download='tra-positions.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- const stations=installStations(bridge,{
+ const stations=installStations(bridge,{cancelled:()=>cancelled,
   esc,network:()=>network,schedules:()=>schedules.values(),positions:()=>positions,name:id=>name(id),openTRA:station=>pids.show(station),
  });
  // Tapping a station in a train's timetable opens that station.
@@ -89,7 +89,7 @@ export async function install(bridge){
  });
  bridge.onQuery?.(renderList);
  const name=id=>network?.stations[id]?.name||id||'—';
- const label=t=>t.delayKnown===false?'依時刻表推算':t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
+ const label=t=>t.delayKnown===false?'推算':t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
  function renderList(){
   if(page.hidden)return;
   const q=bridge.query().trim().toLowerCase().replaceAll('台','臺');
@@ -132,7 +132,7 @@ export async function install(bridge){
    bridge.refreshTRA();
   }).catch(()=>{});
  }
- let openedKey=null;
+ let openedKey=null,cancelled=new Set();
  function select(key,detail=false){
   bridge.selectTRA((passing=false,showDetail=false)=>{
    const schedule=schedules.get(key);
@@ -149,7 +149,7 @@ export async function install(bridge){
     const records=histories.get(key),history=[...(records?.rows??[]),t.anchor].filter(Boolean);
     // A finished run is filled in as far as it was last seen, not to the end of its timetable.
     const lastSeen=t.idle&&!t.early?routeCache.get(key).visits[history.at(-1)?.index]?.x:undefined;
-    noRecords=t.idle&&!t.early&&Boolean(records?.loaded)&&!history.length;
+    noRecords=t.idle&&!t.early&&!cancelled.has(key)&&Boolean(records?.loaded)&&!history.length;
     if(passing)passPlan=planFor(t,schedule,routeCache.get(key));
     plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times,{delays:histories.get(key)?.delays,x:leg?.x??lastSeen});
    }
@@ -157,7 +157,7 @@ export async function install(bridge){
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
    const progress=leg?rowProgress(routeCache.get(key),ids,leg.x):t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
    const marker=markers.get(key)?.getLatLng();
-   return {leg:leg&&{from:name(leg.from),to:leg.to&&name(leg.to),progress:leg.progress,place:placeText(leg,name)},title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs+(noRecords?' · 沒有保留誤點紀錄':''):t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
+   return {leg:leg&&{from:name(leg.from),to:leg.to&&name(leg.to),progress:leg.progress,place:placeText(leg,name)},title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?(cancelled.has(key)?'一直沒有即時資料，表定 ':'')+t.departs+(noRecords?' · 沒有保留誤點紀錄':''):t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
     equipment:edit?[edit.model||t.model,
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
@@ -168,11 +168,11 @@ export async function install(bridge){
  // A train without a position: not departed, finished, or missing from the live data.
  function idleTrain(schedule){
   const first=schedule.stops[0],last=schedule.stops.at(-1),now=Date.now()/1000-dateStart(schedule.day)/1000;
-  const early=now<first.dep,today=schedule.day===dateKey(Date.now());
+  const gone=cancelled.has(schedule.day+':'+schedule.no),early=now<first.dep,today=schedule.day===dateKey(Date.now());
   const departs=(today?'':Number(schedule.day.slice(5,7))+'/'+Number(schedule.day.slice(8))+' ')+clock(schedule,first.dep)+' 從'+name(first.id)+'開出';
   return {idle:true,early,key:schedule.day+':'+schedule.no,no:schedule.no,day:schedule.day,type:schedule.type,name:schedule.name,
    model:modelsFor(schedule)[0],dest:last.id,
-   status:early?'尚未發車':now>last.arr?'已結束行程':'目前沒有位置資料',departs};
+   status:gone?'可能停駛':early?'尚未發車':now>last.arr?'已結束行程':'目前沒有位置資料',departs};
  }
  const clock=(schedule,seconds)=>new Date(dateStart(schedule.day)+seconds*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'});
  const markers=new Map();
@@ -237,6 +237,7 @@ export async function install(bridge){
   source.onmessage=e=>{
    const frame=JSON.parse(e.data),now=performance.now();
    if(Date.now()-frame.publishedAt>15000)return;
+   cancelled=new Set(frame.cancelled??[]);
    const previous=new Map(positions.map(t=>[t.key,t]));
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
