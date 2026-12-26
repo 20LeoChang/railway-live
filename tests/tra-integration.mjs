@@ -151,6 +151,10 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(via(0,['七堵','菁桐']),'七堵平溪 菁桐-');
  assert.equal(via(1,['彰化','臺中','豐原']),'彰化山 臺中山 豐原山');
  assert.equal(via(0,['新竹','竹中','內灣']),'新竹內灣 竹中內灣 內灣-');
+ assert.equal(via(0,['新竹','竹中','竹東']),'新竹內灣 竹中內灣 竹東-');
+ assert.equal(via(0,['新竹','北新竹','竹中','六家']),'新竹六家 北新竹六家 竹中六家 六家-');
+ assert.equal(via(0,['六家','竹中','新竹']),'六家六家 竹中六家 新竹-');
+ assert.equal(via(0,['內灣','竹中','新竹']),'內灣內灣 竹中內灣 新竹-');
 }
 {
  const ids=line=>lineStations(data,line),east=['','east',null,'7000'];
