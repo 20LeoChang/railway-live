@@ -88,7 +88,7 @@ export async function install(bridge){
  });
  bridge.onQuery?.(renderList);
  const name=id=>network?.stations[id]?.name||id||'—';
- const label=t=>t.held?'疑似停車 · 約晚 '+t.delay+' 分':t.delayKnown===false?'依時刻表推算':t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
+ const label=t=>t.delayKnown===false?'依時刻表推算':t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
  function renderList(){
   if(page.hidden)return;
   const q=bridge.query().trim().toLowerCase().replaceAll('台','臺');

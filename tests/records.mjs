@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Network} from '../public/tra-beta/routing.mjs';
 import {Ensemble} from '../public/tra-beta/particle.mjs';
-import {heldPosition, isLive, overdue} from '../public/tra-beta/hold.mjs';
 
 // Live-board records of three trains on 2026-12-26, a holiday running mostly to time.
 const S=t=>t.trim().split(/[;\n]\s*/).map(l=>{const [id,arr,dep]=l.split(',').map(x=>x.trim());return {id,arr:+arr,dep:+dep}});
@@ -58,44 +57,6 @@ function start(route, record, schedule) {
  return {observation, now, engine: () => new Ensemble(route, visit.section, observation, record.reportedDelay, schedule.type, now)};
 }
 
-// Normal running is never held; a train that really lost five minutes may be.
-const holds = [];
-for (const {s, h} of trains) {
- const route = net.route(s);
- let engine;
- h.forEach((record, k) => {
-  if (route.visits[record.index]?.id !== record.id) return;
-  const {observation, now, engine: create} = start(route, record, s);
-  if (!engine) { engine = create(); return; }
-  engine.advance(now);
-  if (overdue(engine, now)) holds.push([s.no, name(h[k - 1].id), record.reportedDelay]);
-  engine.assimilate(observation, record.reportedDelay, now);
- });
-}
-assert.deepEqual(holds, [['221', '雙溪', 5]]);
-
-// Stuck after passing Linfengying, with the board still saying on time.
-{
- const {s, h} = trains[0], route = net.route(s), k = h.findIndex(r => r.id === '4140');
- const {now, engine: create} = start(route, h[k], s), engine = create();
- let hold = null, t = now;
- while (!hold && t < now + 3600) { t += 10; engine.advance(t); hold = overdue(engine, t); }
- assert(hold && t - now < 900, 'held after ' + (t - now) + ' s');
- const p = heldPosition(engine, hold, engine.result(t), t);
- assert.deepEqual([name(p.from), name(p.to), p.speed, name(p.next)], ['林鳳營', '柳營', 0, '新營']);
- assert(heldPosition(engine, hold, engine.result(t), t + 1800).heldMinutes >= 30);
- // Another record moves it on.
- const next = {...h[k + 1], time: (t + 600) * 1000}, resumed = start(route, next, s);
- engine.assimilate(resumed.observation, 25, resumed.now);
- assert.equal(overdue(engine, resumed.now), null);
-}
-// A feed that has itself stopped says nothing about the trains.
-const live = {current: {}, lastSeen: 1000e3, sourceAt: 1000e3};
-assert.equal(isLive(live, 1100), true);
-assert.equal(isLive(live, 1200), false);
-assert.equal(isLive({...live, lastSeen: 1400e3}, 1400), false);
-assert.equal(isLive({...live, estimated: true}, 1100), false);
-
 // A new delay for the same record must never push a train forward.
 for (const {s, h} of trains) {
  const route = net.route(s), middle = engine => Array.from(engine.state.x).sort((a, b) => a - b)[128];
@@ -108,4 +69,4 @@ for (const {s, h} of trains) {
   assert(middle(engine) <= before + 20, s.no + ' ' + name(record.id));
  }
 }
-console.log('PASS held trains: real records, stuck train, feed outage, delay-only change');
+console.log('PASS real records: a delay-only change never moves a train forward');
