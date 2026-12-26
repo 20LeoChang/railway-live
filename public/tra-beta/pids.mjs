@@ -1,3 +1,4 @@
+import {nextCall} from './lateness.mjs';
 import {dateStart} from './routing.mjs';
 
 const NEAR = 1000, SOON = 60; // a train is arriving within both of these, in metres and seconds
@@ -17,24 +18,19 @@ export function departures(schedules, positions, stationId, now, direction = nul
    if (stops[i].id !== stationId) continue;
    const base = dateStart(schedule.day) / 1000, known = train && train.delayKnown !== false;
    const terminates = i === stops.length - 1;
-   const planned = base + (terminates ? stops[i].arr : stops[i].dep), reported = planned + (train?.delay ?? 0) * 60;
-   let due = reported, delay = known ? train.delay : null;
+   const planned = base + (terminates ? stops[i].arr : stops[i].dep), due = planned + (train?.delay ?? 0) * 60;
    let state = 'later', arrival = base + stops[i].arr + (train?.delay ?? 0) * 60;
    if (train) {
-    const next = stops.findIndex(stop => stop.id === train.next);
+    const next = nextCall(schedule, train);
     if (!train.to && train.from === stationId) state = 'stopped';
     else if (next < 0 || i < next) continue;
     else if (i === next) {
      if (Number.isFinite(train.eta)) arrival = train.eta;
-     if (arrival - now <= SOON) {
-      // A train held outside the station has no speed.
-      if (train.speed !== 0 && distance(schedule, stops[i], train) <= NEAR) state = 'arriving';
-      // Held somewhere short of here: it is at least as late as the time already gone.
-      else if (now > reported) { due = now; delay = Math.floor((now - planned) / 60); }
-     }
+     // A train held outside the station has no speed.
+     if (arrival - now <= SOON && train.speed !== 0 && distance(schedule, stops[i], train) <= NEAR) state = 'arriving';
     }
    } else if (due < now - GONE) continue;
-   rows.push({terminates, stop: stops[i], key, schedule, train, planned, due, state, delay});
+   rows.push({terminates, stop: stops[i], key, schedule, train, planned, due, state, delay: known ? train.delay : null});
   }
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);

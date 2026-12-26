@@ -4,6 +4,7 @@ import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
 import {installPids} from './pids.mjs';
+import {withLateness} from './lateness.mjs';
 import {placeText,rowProgress,trainLeg} from './leg.mjs';
 import {installStations} from './stations.mjs';
 const byId=id=>document.getElementById(id);
@@ -235,12 +236,13 @@ export async function install(bridge){
    const previous=new Map(positions.map(t=>[t.key,t]));
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
-   positions=[...frame.positions,...pending].filter(t=>!(t.finished&&!t.to&&t.from===t.dest));
+   positions=[...frame.positions,...pending].filter(t=>!(t.finished&&!t.to&&t.from===t.dest))
+    .map(t=>withLateness(schedules.get(t.key),t,Date.now()/1000));
    for(const key of histories.keys())if(key!==openedKey&&!positions.some(t=>t.key===key))histories.delete(key);
    motion.clear();
    for(const t of positions){
     const marker=markers.get(t.key),before=previous.get(t.key);
-    if(marker&&Date.now()-lastFrame<3000&&before?.correction===t.correction&&before.anchor?.time===t.anchor?.time&&before.delay===t.delay){
+    if(marker&&Date.now()-lastFrame<3000&&before?.correction===t.correction&&before.anchor?.time===t.anchor?.time&&before.reportedDelay===t.reportedDelay){
      const point=marker.getLatLng();
      motion.set(t.key,{from:[point.lat,point.lng],to:t.ll,at:now});
     }
