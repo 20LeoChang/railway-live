@@ -1,12 +1,14 @@
 import {dateStart} from './routing.mjs';
 
+const NEAR = 2000; // metres within which a train can be arriving
 const GONE = 30; // seconds a service stays listed after its departure time
 const hhmm = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB',
  {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Taipei'});
 
 // Upcoming trains at one station, including those that terminate there and take no passengers. The time shown is always the timetable's;
 // a running train supplies its delay and whether it has already called here.
-export function departures(schedules, positions, stationId, now, direction = null) {
+// `distance` gives the metres a train still has to run to its call here.
+export function departures(schedules, positions, stationId, now, direction = null, distance = () => 0) {
  const running = new Map(positions.map(train => [train.key, train])), rows = [];
  for (const schedule of schedules) {
   if (direction !== null && Number(schedule.direction) !== direction) continue;
@@ -15,7 +17,8 @@ export function departures(schedules, positions, stationId, now, direction = nul
    if (stops[i].id !== stationId) continue;
    const base = dateStart(schedule.day) / 1000, known = train && train.delayKnown !== false;
    const terminates = i === stops.length - 1;
-   const planned = base + (terminates ? stops[i].arr : stops[i].dep), due = planned + (train?.delay ?? 0) * 60;
+   const planned = base + (terminates ? stops[i].arr : stops[i].dep), reported = planned + (train?.delay ?? 0) * 60;
+   let due = reported, delay = known ? train.delay : null;
    let state = 'later', arrival = base + stops[i].arr + (train?.delay ?? 0) * 60;
    if (train) {
     const next = stops.findIndex(stop => stop.id === train.next);
@@ -23,10 +26,14 @@ export function departures(schedules, positions, stationId, now, direction = nul
     else if (next < 0 || i < next) continue;
     else if (i === next) {
      if (Number.isFinite(train.eta)) arrival = train.eta;
-     if (arrival - now <= 60) state = 'arriving';
+     if (arrival - now <= 60) {
+      if (distance(schedule, stops[i], train) <= NEAR) state = 'arriving';
+      // Held somewhere short of here: it is at least as late as the time already gone.
+      else if (now > reported) { due = now; delay = Math.floor((now - planned) / 60); }
+     }
     }
    } else if (due < now - GONE) continue;
-   rows.push({terminates, stop: stops[i], key, schedule, train, planned, due, state, delay: known ? train.delay : null});
+   rows.push({terminates, stop: stops[i], key, schedule, train, planned, due, state, delay});
   }
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
@@ -106,6 +113,12 @@ export function installPids({schedules, positions, network, route, name, kind, o
   if (!viaCache.has(stop)) viaCache.set(stop, viaLine(network().lines, route(schedule), stop));
   return viaCache.get(stop);
  }
+ const routes = new WeakMap();
+ function distance(schedule, stop, train) {
+  if (!routes.has(schedule)) routes.set(schedule, route(schedule));
+  const visit = routes.get(schedule).visits.find(v => v.stop && v.id === stop.id && v.dep === stop.dep);
+  return visit && Number.isFinite(train.x) ? visit.x - train.x : 0;
+ }
  function createRow() {
   const button = document.createElement('button');
   button.type = 'button';
@@ -162,7 +175,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   stage.classList.toggle('turned', turned);
   stage.classList.toggle('wide', width > height);
   for (const {direction, body} of panels) {
-   const rows = departures(schedules(), positions(), station.id, now, direction);
+   const rows = departures(schedules(), positions(), station.id, now, direction, distance);
    const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * 2.3)));
    const shown = rows.slice(0, count);
    const previous = [...body.children].map(element => element.dataset.key);

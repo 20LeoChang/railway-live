@@ -131,6 +131,16 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(ending([],end+31).length,0);
 }
 {
+ // Train 128, held short of Neili at 19:14 with its reported delay frozen at 15 minutes.
+ const now=base/1000+19*3600+14*60,stop=(id,arr,dep)=>({id,arr,dep}),run={day,no:'128',direction:0,name:'自強',stops:[stop('1100',63420,63720),stop('1080',64260,64440),stop('1020',65640,65760)]};
+ const train={key:day+':128',from:'1100',to:'1090',next:'1080',delay:15,delayKnown:true,eta:base/1000+64260+900};
+ const later={day,no:'1254',direction:0,name:'區間',stops:[stop('1100',69000,69060),stop('1080',69600,69660),stop('1020',71000,71060)]};
+ const show=(metres,t=now)=>departures([later,run],[train],'1080',t,0,()=>metres).map(row=>row.schedule.no+statusText(row));
+ assert.deepEqual(show(9000),['128晚80分','1254準點']);
+ assert.deepEqual(show(900),['128進站中','1254準點']);
+ assert.deepEqual(show(9000,train.eta-30),['128晚15分','1254準點']);
+}
+{
  const id=name=>Object.values(data.stations).find(s=>s.name===name).id;
  {
   const names=['福隆','瑞芳','八堵'],r=net.route({day,no:'221',stops:names.map((n,i)=>({id:id(n),arr:i*3600,dep:i*3600+60}))});
