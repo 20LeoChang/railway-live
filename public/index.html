@@ -196211,12 +196211,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16'].includes(requestedVersion)?'3.0beta17':requestedVersion;
-if(['3.0beta1','3.0beta17'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17'].includes(requestedVersion)?'3.0beta18':requestedVersion;
+if(['3.0beta1','3.0beta18'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta17'){
+ if(traVersion==='3.0beta18'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196235,16 +196235,17 @@ if(['3.0beta1','3.0beta17'].includes(traVersion)){
   selectTrain=k=>{traSelection=null;traDetail=false;follow=false;$('follow').classList.remove('active');return metroSelect(k);};
   v1Open=k=>{traSelection=null;traDetail=false;return metroOpen(k);};
   function openTRA(){
-   if(!getTRA())return;
-   passing=false;passButton.setAttribute('aria-pressed','false');passButton.hidden=false;
-   traDetail=true;v1DetailOpen=true;$('v1Track').classList.remove('hidden');
+   passing=false;traDetail=true;
+   if(!getTRA()){traDetail=false;return;}
+   passButton.setAttribute('aria-pressed','false');passButton.hidden=false;
+   v1DetailOpen=true;
    $('v1DetailPage').classList.remove('hidden');$('v1DetailPage').scrollTop=0;v1RenderDetail();
   }
   v1Mini=()=>{
    if(!traSelection)return metroMini();
    const t=getTRA(),el=$('detail');
-   el.classList.toggle('hidden',!t||v1Page!=='map');
-   if(!t||v1Page!=='map')return;
+   el.classList.toggle('hidden',!t||t.idle||v1Page!=='map');
+   if(!t||t.idle||v1Page!=='map')return;
    const html=sharedMini223(t);
    if(el.innerHTML!==html)el.innerHTML=html;
   };
@@ -196252,12 +196253,13 @@ if(['3.0beta1','3.0beta17'].includes(traVersion)){
    if(!traDetail)return metroDetail();
    const t=getTRA();
    if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
-   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><div class="tra-dest"><b>往 '+esc(t.dest)+'</b><small>'+esc(t.model)+'</small></div></div><p>預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong></p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
+   $('v1Track').classList.toggle('hidden',Boolean(t.idle));
+   const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><div class="tra-dest"><b>往 '+esc(t.dest)+'</b><small>'+esc(t.model)+'</small></div></div><p>'+(t.idle?'<strong>'+esc(t.label)+'</strong> · '+esc(t.position):'預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong>')+'</p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
    const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；尚無紀錄的欄位留白。'+(passing?' 通過時間為準點行駛的模擬 P50，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。'+(t.passState==='pending'?'P50 推算中，未完成的車站暫以距離估計。':t.passState==='failed'?'P50 推算失敗，暫以距離估計。':''):''),false,{color:t.color,stationName:t.stationName});
    sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
   };
   $('detail').onclick=e=>{if(e.target.closest('#v1OpenDetail'))traSelection?openTRA():v1Open(regionalSelection22||selected);};
-  $('v1Back').onclick=()=>{traDetail=false;passButton.hidden=true;metroBack();v1Mini();};
+  $('v1Back').onclick=()=>{if(traDetail&&getTRA()?.idle)traSelection=null;traDetail=false;passButton.hidden=true;metroBack();v1Mini();};
   function panTRA(){
    const t=getTRA();
    if(t&&leaf&&!leaf.getCenter().equals(t.ll))leaf.panTo(t.ll,{animate:false});
@@ -196308,6 +196310,6 @@ if(['3.0beta1','3.0beta17'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta17'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta18'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>

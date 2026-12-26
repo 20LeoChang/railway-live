@@ -1,6 +1,6 @@
 import {installAdmin} from './admin.mjs';
 import {timetableRows} from './timetable.mjs';
-import {Network} from './routing.mjs';
+import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
 import {installPids} from './pids.mjs';
@@ -90,7 +90,15 @@ export async function install(bridge){
  const label=t=>t.delayKnown===false?'依時刻表推算':t.delay>0?'晚 '+t.delay+' 分':t.delay<0?'早 '+(-t.delay)+' 分':'準點';
  function renderList(){
   if(page.hidden)return;
-  const q=bridge.query().trim().toLowerCase();
+  const q=bridge.query().trim().toLowerCase().replaceAll('台','臺');
+  const running=new Set(positions.map(t=>t.key)),today=dateKey(Date.now());
+  // Timetabled trains appear once something is typed: a day has over 900 of them.
+  const timetabled=q?[...schedules.values()].filter(s=>s.day===today&&!running.has(s.day+':'+s.no)).map(s=>{
+   const t=idleTrain(s);
+   return {id:t.key,title:identity(t,s.override).name,status:t.early?'尚未發車 · '+t.departs:t.status,type:modelLabel(s),
+    consist:s.override?.consist,dest:name(t.dest),from:name(s.stops[0].id),line:'臺鐵',tra:true,order:t.early?s.stops[0].dep:1e6+s.stops[0].dep};
+  }).sort((a,b)=>a.order-b.order):[];
+  const exact=t=>t.title.startsWith(q+'次')?1:0;
   const trains=[
    ...positions.map(t=>{
     const edit=editFor(t);
@@ -98,9 +106,10 @@ export async function install(bridge){
      consist:edit?.consist||t.consist,dest:name(t.dest),line:'臺鐵',tra:true};
    }),
    ...bridge.metroTrains(),
-  ].filter(t=>!q||[t.title,t.consist,t.type,t.dest,t.line].join(' ').toLowerCase().includes(q));
+   ...timetabled,
+  ].filter(t=>!q||[t.title,t.consist,t.type,t.dest,t.from,t.line,t.status].join(' ').toLowerCase().replaceAll('台','臺').includes(q)).sort((a,b)=>exact(b)-exact(a)).slice(0,q?100:undefined);
   const results=byId('traResults');
-  const html=trains.map(t=>'<button class="tra-row" '+(t.tra?'data-tra-key':'data-metro-key')+'="'+esc(t.id)+'"><span><b>'+esc(t.title)+'</b><small>'+esc([t.line,t.consist,t.type].filter(Boolean).join(' · '))+'</small></span><span>往 '+esc(t.dest)+'　›</span></button>').join('')||'<p>沒有符合的列車</p>';
+  const html=trains.map(t=>'<button class="tra-row" '+(t.tra?'data-tra-key':'data-metro-key')+'="'+esc(t.id)+'"><span><b>'+esc(t.title)+'</b><small>'+esc([t.line,t.status,t.consist,t.type].filter(Boolean).join(' · '))+'</small></span><span>往 '+esc(t.dest)+'　›</span></button>').join('')||'<p>沒有符合的列車</p>';
   if(results.innerHTML!==html)results.innerHTML=html;
  }
  byId('traResults').onclick=e=>{
@@ -119,15 +128,18 @@ export async function install(bridge){
    bridge.refreshTRA();
   }).catch(()=>{});
  }
+ let openedKey=null;
  function select(key,detail=false){
   bridge.selectTRA((passing=false,showDetail=false)=>{
-   const t=positions.find(x=>x.key===key);
+   const schedule=schedules.get(key);
+   // The timetable page opens for any train; the map card needs a position.
+   const t=positions.find(x=>x.key===key)??(showDetail&&schedule?idleTrain(schedule):null);
    if(!t)return null;
+   openedKey=showDetail?key:null;
    const edit=editFor(t), title=identity(t,edit);
-   const schedule=schedules.get(t.key);
    let plan=[],passPlan=null;
    if(showDetail&&schedule){
-    loadHistory(key);
+    if(!t.early)loadHistory(key);
     if(!routeCache.has(key))routeCache.set(key,graph.route(schedule));
     const history=[...(histories.get(key)?.rows??[]),t.anchor].filter(Boolean);
     if(passing)passPlan=planFor(t,schedule,routeCache.get(key));
@@ -137,14 +149,24 @@ export async function install(bridge){
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
    const progress=t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
    const marker=markers.get(key)?.getLatLng();
-   return {title:title.name,color:title.color,dest:name(t.dest),position:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
+   return {title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
     equipment:edit?[edit.model||t.model,
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
      edit.consist,edit.carCount?edit.carCount+' 輛':null].filter(Boolean).join(' · '):'',
-    model:schedule?modelLabel(schedule,t.type):'',speed:t.speed,delay:t.delayKnown===false?null:t.delay*60,label:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
+    model:schedule?modelLabel(schedule,t.type):'',speed:t.speed,delay:t.idle||t.delayKnown===false?null:t.delay*60,label:t.idle?t.status:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
   },detail);
  }
+ // A train without a position: not departed, finished, or missing from the live data.
+ function idleTrain(schedule){
+  const first=schedule.stops[0],last=schedule.stops.at(-1),now=Date.now()/1000-dateStart(schedule.day)/1000;
+  const early=now<first.dep,today=schedule.day===dateKey(Date.now());
+  const departs=(today?'':Number(schedule.day.slice(5,7))+'/'+Number(schedule.day.slice(8))+' ')+clock(schedule,first.dep)+' 從'+name(first.id)+'開出';
+  return {idle:true,early,key:schedule.day+':'+schedule.no,no:schedule.no,day:schedule.day,type:schedule.type,name:schedule.name,
+   model:modelsFor(schedule)[0],dest:last.id,
+   status:early?'尚未發車':now>last.arr?'已結束行程':'目前沒有位置資料',departs};
+ }
+ const clock=(schedule,seconds)=>new Date(dateStart(schedule.day)+seconds*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'});
  const markers=new Map();
  function draw(){
   const map=bridge.map();if(!map||!window.L)return;
@@ -211,7 +233,7 @@ export async function install(bridge){
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
    positions=[...frame.positions,...pending].filter(t=>!(t.finished&&!t.to&&t.from===t.dest));
-   for(const key of histories.keys())if(!positions.some(t=>t.key===key))histories.delete(key);
+   for(const key of histories.keys())if(key!==openedKey&&!positions.some(t=>t.key===key))histories.delete(key);
    motion.clear();
    for(const t of positions){
     const marker=markers.get(t.key),before=previous.get(t.key);
