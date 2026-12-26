@@ -1,6 +1,6 @@
 import {dateStart} from './routing.mjs';
 
-const NEAR = 2000; // metres within which a train can be arriving
+const NEAR = 1000, SOON = 60; // a train is arriving within both of these, in metres and seconds
 const GONE = 30; // seconds a service stays listed after its departure time
 const hhmm = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB',
  {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Taipei'});
@@ -26,8 +26,9 @@ export function departures(schedules, positions, stationId, now, direction = nul
     else if (next < 0 || i < next) continue;
     else if (i === next) {
      if (Number.isFinite(train.eta)) arrival = train.eta;
-     if (arrival - now <= 60) {
-      if (distance(schedule, stops[i], train) <= NEAR) state = 'arriving';
+     if (arrival - now <= SOON) {
+      // A train held outside the station has no speed.
+      if (train.speed !== 0 && distance(schedule, stops[i], train) <= NEAR) state = 'arriving';
       // Held somewhere short of here: it is at least as late as the time already gone.
       else if (now > reported) { due = now; delay = Math.floor((now - planned) / 60); }
      }

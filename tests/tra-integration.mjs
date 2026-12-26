@@ -135,9 +135,12 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  const now=base/1000+19*3600+14*60,stop=(id,arr,dep)=>({id,arr,dep}),run={day,no:'128',direction:0,name:'自強',stops:[stop('1100',63420,63720),stop('1080',64260,64440),stop('1020',65640,65760)]};
  const train={key:day+':128',from:'1100',to:'1090',next:'1080',delay:15,delayKnown:true,eta:base/1000+64260+900};
  const later={day,no:'1254',direction:0,name:'區間',stops:[stop('1100',69000,69060),stop('1080',69600,69660),stop('1020',71000,71060)]};
- const show=(metres,t=now)=>departures([later,run],[train],'1080',t,0,()=>metres).map(row=>row.schedule.no+statusText(row));
+ const show=(metres,t=now,speed=60)=>departures([later,run],[{...train,speed}],'1080',t,0,()=>metres).map(row=>row.schedule.no+statusText(row));
  assert.deepEqual(show(9000),['128晚80分','1254準點']);
  assert.deepEqual(show(900),['128進站中','1254準點']);
+ assert.deepEqual(show(1100,train.eta-30),['128晚15分','1254準點']);
+ assert.deepEqual(show(900,train.eta-90),['128晚15分','1254準點']);
+ assert.deepEqual(show(150,now,0),['128晚80分','1254準點']);
  assert.deepEqual(show(9000,train.eta-30),['128晚15分','1254準點']);
 }
 {
