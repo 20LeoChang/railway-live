@@ -112,13 +112,13 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  const at=base/1000+s.stops[1].dep,station=s.stops[1].id,list=(positions,now,direction)=>departures([s],positions,station,now,direction);
  const train={key:day+':129',delay:4,from:'1010',to:'1020',next:'1020',eta:at+200};
  // No live data: listed at its timetable time until it leaves.
- assert.equal(list([],at-600)[0].planned,at);assert.equal(statusText(list([],at-600)[0]),'表定');assert.equal(list([],at+31).length,0);
+ assert.equal(list([],at-600)[0].planned,at);assert.equal(statusText(list([],at-600)[0]),'準點');assert.equal(list([],at+31).length,0);
  // Live: a late train stays listed, then arrives, stops and disappears.
  assert.equal(statusText(list([train],at+100)[0]),'晚4分');
  assert.equal(statusText(list([train],at+150)[0]),'進站中');
  assert.equal(statusText(list([{...train,from:station,to:null,next:'1080'}],at+230)[0]),'停靠中');
  assert.equal(list([{...train,from:station,to:'1080',next:'1080'}],at+260).length,0);
- assert.equal(statusText(list([{...train,delay:0,delayKnown:false}],at-600)[0]),'依表定');
+ assert.equal(statusText(list([{...train,delay:0,delayKnown:false}],at-600)[0]),'準點');
  // Order follows timetable plus delay: 129 due +4 min comes after an on-time train due +2 min.
  const other={...s,no:'131',stops:s.stops.map(stop=>({...stop,arr:stop.arr+120,dep:stop.dep+120}))};
  assert.deepEqual(departures([s,other],[train],station,at-600).map(row=>row.schedule.no),['131','129']);

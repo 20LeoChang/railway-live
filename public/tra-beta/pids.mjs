@@ -31,11 +31,10 @@ export function departures(schedules, positions, stationId, now, direction = nul
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
 }
-export function statusText({terminates, train, state, delay}) {
+export function statusText({terminates, state, delay}) {
  if (terminates) return '不載客';
  if (state === 'stopped') return '停靠中';
  if (state === 'arriving') return '進站中';
- if (delay === null) return train ? '依表定' : '表定';
  return delay > 0 ? '晚' + delay + '分' : delay < 0 ? '早' + -delay + '分' : '準點';
 }
 
