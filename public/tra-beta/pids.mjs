@@ -129,7 +129,6 @@ export function installPids({schedules, positions, network, route, name, kind, o
   const local = label.name.startsWith('區間');
   const sameTrain = button.dataset.key === row.key;
   button.dataset.key = row.key;
-  button.disabled = !row.train;
   const state = row.terminates ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
   button.className = 'tra-pids-row ' + state + (local ? '' : ' express') + (/^(普悠瑪|復興)$/.test(label.name) ? ' dark' : '') + (label.name.length > 3 ? ' long' : '');
   button.style.setProperty('--kind', label.color);
