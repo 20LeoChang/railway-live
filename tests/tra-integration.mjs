@@ -7,6 +7,7 @@ import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
+import {nextCall,withLateness} from '../public/tra-beta/lateness.mjs';
 import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
@@ -135,12 +136,22 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  const now=base/1000+19*3600+14*60,stop=(id,arr,dep)=>({id,arr,dep}),run={day,no:'128',direction:0,name:'自強',stops:[stop('1100',63420,63720),stop('1080',64260,64440),stop('1020',65640,65760)]};
  const train={key:day+':128',from:'1100',to:'1090',next:'1080',delay:15,delayKnown:true,eta:base/1000+64260+900};
  const later={day,no:'1254',direction:0,name:'區間',stops:[stop('1100',69000,69060),stop('1080',69600,69660),stop('1020',71000,71060)]};
- const show=(metres,t=now,speed=60)=>departures([later,run],[{...train,speed}],'1080',t,0,()=>metres).map(row=>row.schedule.no+statusText(row));
- assert.deepEqual(show(9000),['128晚80分','1254準點']);
+ const show=(metres,t=now,speed=60)=>departures([later,run],[withLateness(run,{...train,speed},t)],'1080',t,0,()=>metres).map(row=>row.schedule.no+statusText(row));
+ assert.deepEqual(show(9000),['128晚83分','1254準點']);
  assert.deepEqual(show(900),['128進站中','1254準點']);
  assert.deepEqual(show(1100,train.eta-30),['128晚15分','1254準點']);
  assert.deepEqual(show(900,train.eta-90),['128晚15分','1254準點']);
- assert.deepEqual(show(150,now,0),['128晚80分','1254準點']);
+ assert.deepEqual(show(150,now,0),['128晚83分','1254準點']);
+ // The same figure at every stop still ahead, and unchanged when applied again.
+ const held=withLateness(run,{...train,speed:0},now);
+ assert.equal(departures([run],[held],'1020',now,0)[0].delay,83);
+ assert.equal(withLateness(run,held,now+60).delay,84);
+ assert.equal(withLateness(run,{...train,delayKnown:false},now).delay,15);
+ assert.equal(withLateness(undefined,train,now).delay,15);
+ // Round the island, back at the origin: calls already made are gone from the board.
+ const loop={day,no:'1',direction:1,name:'環島',stops:[stop('1000',22920,22920),stop('1080',24600,24780),stop('7000',60000,60300),stop('1000',72000,72000)]};
+ const home={key:day+':1',from:'7000',to:'7010',next:'1000',delay:9,eta:base/1000+72000+540,speed:60};
+ assert.equal(nextCall(loop,home),3);assert.deepEqual(departures([loop],[home],'1080',now,1),[]);assert.equal(departures([loop],[home],'1000',now,1).length,1);
  assert.deepEqual(show(9000,train.eta-30),['128晚15分','1254準點']);
 }
 {
