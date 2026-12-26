@@ -111,7 +111,23 @@ export function installPids({schedules, positions, network, route, name, kind, o
   button.type = 'button';
   button.className = 'tra-pids-row';
   button.innerHTML = '<span></span>'.repeat(COLUMNS.length);
-  button.onclick = () => { const key = button.dataset.key; close(); open(key); };
+  const choose = key => { close(); open(key); };
+  button.onclick = () => choose(button.dataset.key);
+  // Safari may drop the click it derives from a tap while the board is updating, so a tap
+  // is handled when the finger lifts. Cancelling it stops a late click reaching the page below.
+  let press = null;
+  button.addEventListener('touchstart', event => {
+   const touch = event.touches[0];
+   press = event.touches.length === 1 ? {x: touch.clientX, y: touch.clientY, key: button.dataset.key} : null;
+  }, {passive: true});
+  button.addEventListener('touchcancel', () => { press = null; });
+  button.addEventListener('touchend', event => {
+   const start = press, touch = event.changedTouches[0];
+   press = null;
+   if (!start || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 15) return;
+   event.preventDefault();
+   choose(start.key);
+  });
   return button;
  }
  const still = matchMedia('(prefers-reduced-motion: reduce)');

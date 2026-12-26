@@ -128,6 +128,7 @@ body.tra-pids-open{overflow:hidden}
 .tra-metro-head{display:flex;align-items:center;gap:12px;margin:10px 0}
 .tra-metro-head b{font-size:19px}
 .railway-beta2 button,.railway-beta2 summary,.railway-beta2 [data-trip-station],#traPids button{-webkit-tap-highlight-color:transparent}
+#traPids button{touch-action:manipulation}
 @media(prefers-reduced-motion:no-preference){
 .railway-beta2 #v1DetailPage{transition:transform .3s cubic-bezier(.2,.7,.2,1),display .3s allow-discrete}
 .railway-beta2 #v1DetailPage.hidden{transform:translateX(100%);pointer-events:none}

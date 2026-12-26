@@ -63,8 +63,8 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18']:
-   page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19']:
+   page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
    page.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
@@ -79,8 +79,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18'):
-    assert page.locator('h1 small').inner_text()=='3.0beta18'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19'):
+    assert page.locator('h1 small').inner_text()=='3.0beta19'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -108,8 +108,9 @@ try:
     page.wait_for_selector('[data-nearby] [data-station]')
     assert page.locator('[data-nearby] [data-station]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta18':
+    if beta=='3.0beta19':
      assert not page.locator('#coreArea').is_visible()
+     board_open=lambda:page.evaluate("!document.querySelector('#traPids').hidden")
      # A train that has not departed can be searched and opened, from the search page and from a board.
      page.locator('[data-page="search"]').click()
      page.locator('#search').fill('');page.wait_for_timeout(100)
@@ -129,7 +130,13 @@ try:
      page.locator('[data-page="map"]').click();assert not page.locator('#v1OpenDetail').is_visible()
      page.locator('[data-page="station"]').click();page.locator('#traStationSearch').fill('高雄')
      page.locator('[data-results] [data-kind="tra"]').first.click()
-     page.locator('#traPids button.tra-pids-row').click()
+     # A swipe over a row does nothing; a tap works even when no click event follows it.
+     touch="""dx=>{const b=document.querySelector('#traPids button.tra-pids-row'),r=b.getBoundingClientRect(),x=r.x+60,y=r.y+r.height/2;
+      const at=(type,x)=>{const t=new Touch({identifier:1,target:b,clientX:x,clientY:y}),up=type==='touchend';
+       return b.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:up?[]:[t],changedTouches:[t]}))};
+      at('touchstart',x);return at('touchend',x+dx)}"""
+     assert page.evaluate(touch,80) and board_open()
+     assert not page.evaluate(touch,2)
      page.wait_for_function("() => /3999次/.test(document.querySelector('#v1DetailSummary').innerText)")
      page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
      page.locator('#traStationSearch').fill('板橋')
@@ -143,7 +150,9 @@ try:
      board.get_by_role('button',name='轉為橫式').click()
      assert page.evaluate("document.querySelector('.tra-pids-stage').className").endswith('turned wide') and page.evaluate(fits)
      board.get_by_role('button',name='轉為直式').click()
-     row.click();board.wait_for(state='hidden')
+     row.tap();board.wait_for(state='hidden')
+     # The tap must not fall through to the timetable underneath.
+     page.wait_for_timeout(400);assert not board.is_visible() and page.locator('#v1DetailPage').is_visible()
      # A station in the train's timetable opens its board, over the timetable.
      page.locator('#v1DetailPage [data-trip-station="1080"]').click()
      assert '桃園車站 · 模擬看板' in board.inner_text()
