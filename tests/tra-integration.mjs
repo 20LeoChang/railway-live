@@ -282,6 +282,18 @@ assert(missingRawBound.slice(2,7).every(row=>row.delta===null));
  const later=timetableRows(local,r,[seen('七堵','16:27',0),seen('汐止','16:46',4)],false,base+sec('16:48')*1000,new Map(),{delays:log,x:xOf('汐止')+500});
  assert.deepEqual(later.slice(1,3).map(x=>[x.arrivalDelta/60,x.departureDelta/60]),[[0,2],[2,2]]);
  assert.equal(delayWhenPassing([[base+sec('17:00')*1000,3]],base+sec('16:35')*1000,base+sec('17:10')*1000),null);
+ // Train 142: past Liuying, which never reports, and stuck short of Xinying until the delay settled.
+ {
+  const run={day,no:'142',type:'1108',name:'自強',direction:0,stops:[['臺南','16:44','16:46'],['新營','17:10','17:11'],['嘉義','17:27','17:29']].map(([n,a,d])=>({id:id(n),arr:sec(a),dep:sec(d)}))},path=net.route(run);
+  const of=name=>path.visits.find(v=>v.id===id(name)),log=[[base+sec('16:46')*1000,7],...Array.from({length:57},(_,i)=>[base+(sec('17:14')+i*60)*1000,8+i])];
+  const record={id:id('林鳳營'),index:of('林鳳營').index,time:base+sec('17:11')*1000,reportedDelay:7};
+  const pass=(name,x)=>timetableRows(run,path,[record],true,base+sec('18:15')*1000,new Map(),{delays:log,x}).find(row=>row.id===id(name));
+  assert(pass('柳營',of('新營').x).delta/60>=7);assert.equal(pass('柳營',of('新營').x).interpolated,true);
+  assert.equal(pass('柳營',of('柳營').x-200).delta,null);
+  assert.equal(pass('林鳳營',of('新營').x).delta,420);
+  assert.equal(pass('新營',of('新營').x).arrivalDelta,64*60);
+  assert.equal(pass('後壁',of('新營').x).delta,null);
+ }
  // Without a delay on both sides there is nothing to estimate from.
  assert.equal(timetableRows(local,r,[seen('七堵','16:27',null),seen('汐止','16:45',3)],false,base+sec('16:52')*1000)[1].arrivalDelta,null);
 }
