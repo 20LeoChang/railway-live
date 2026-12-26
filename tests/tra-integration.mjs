@@ -142,7 +142,10 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(via(1,['高雄','臺中','臺北','花蓮']),'高雄山 臺中山 臺北北迴 花蓮-');
  assert.equal(via(0,['臺南','高雄','臺東']),'臺南南迴 高雄南迴 臺東-');
  assert.equal(via(0,['臺北','基隆']),'臺北- 基隆-');
- assert.equal(via(0,['臺北','宜蘭']),'臺北- 宜蘭-');
+ assert.equal(via(0,['臺北','宜蘭']),'臺北宜蘭 宜蘭-');
+ assert.equal(via(0,['樹林','瑞芳']),'樹林宜蘭 瑞芳-');
+ assert.equal(via(0,['臺北','羅東','蘇澳']),'臺北宜蘭 羅東宜蘭 蘇澳-');
+ assert.equal(via(0,['七堵','菁桐']),'七堵平溪 菁桐-');
  assert.equal(via(1,['彰化','臺中','豐原']),'彰化山 臺中山 豐原山');
  assert.equal(via(0,['新竹','竹中','內灣']),'新竹內灣 竹中內灣 內灣-');
 }
