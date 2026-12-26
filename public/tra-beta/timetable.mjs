@@ -90,10 +90,11 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
    const scheduled = times[v.index];
    if (showPassing && Number.isFinite(scheduled) && !v.id.startsWith('X-')) {
     const estimate = interpolated.get(v.index);
-    const delay = Number.isFinite(seenAt) ? reportedDelays.get(v.index) : estimate?.delay;
+    const passed = v.x < x ? delayWhenPassing(delays, scheduled, now) : null;
+    const delay = Number.isFinite(seenAt) ? reportedDelays.get(v.index) : passed ?? estimate?.delay;
     rows.push({id:v.id,pass:scheduled,
      delta:Number.isFinite(delay)?delay*60:null,
-     interpolated:estimate!==undefined});
+     interpolated:estimate!==undefined||passed!==null&&!Number.isFinite(seenAt)});
    }
    continue;
   }
