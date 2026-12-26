@@ -52,11 +52,11 @@ export function viaLine(lines, route, stop) {
   if (VIA[e.line]) return VIA[e.line];
   if (e.line !== 'east') continue;
   const at = Math.min(east.indexOf(a), east.indexOf(b));
-  // The Yilan line is named only for trains that end on it; Taipei to Taitung reads as Beihui.
+  // The Yilan line is named only when no other named line follows; Taipei to Taitung reads as Beihui.
   if (at < hualien) return '東線';
   if (at < suao) return '北迴';
  }
- return ['east', 'suao'].includes(ahead.at(-1).e.line) ? '宜蘭' : '-';
+ return ahead.some(leg => ['east', 'suao'].includes(leg.e.line)) ? '宜蘭' : '-';
 }
 
 // Seven-segment digits like the clock on the station board.
