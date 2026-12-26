@@ -5,11 +5,11 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node tests/plans.mjs && node --import ./tests/cloudflare-stub.mjs tests/poll.mjs && node tests/posters.mjs && node tests/ui.cjs && node tests/legacy-y.cjs && node tests/physics.cjs && node --import ./tests/cloudflare-stub.mjs tests/tra-integration.mjs && node tests/worker-runtime.mjs && node tests/tra-stream.mjs",
+    "test": "node tests/plans.mjs && node --import ./tests/cloudflare-stub.mjs tests/poll.mjs && node tests/posters.mjs && node tests/ui.cjs && node tests/legacy-y.cjs && node tests/physics.cjs && node --import ./tests/cloudflare-stub.mjs tests/tra-integration.mjs && node tests/records.mjs && node tests/worker-runtime.mjs && node tests/tra-stream.mjs",
     "tra:mac": "node tools/tra-mac.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"
   },
-  "version": "3.0.0-beta.19"
+  "version": "3.0.0-beta.20"
 }

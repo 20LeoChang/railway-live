@@ -39,17 +39,21 @@ export class Profile{
  }
 }
 const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex'];
+const HOLD_LIMIT=5000, SHORT_OF_STOP=150; // metres
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
   this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
   this.state=Object.fromEntries(FIELDS.map(k=>[k,new Float64Array(N)]));this.w=new Float64Array(N).fill(1/N);this.collect=collect;this.crossings=collect?new Map():null;
   this.events=new Map();this.eventSpeed=new Map();this.selected=-1;this.lastSwitch=-Infinity;this.outSince=null;this.smooth=null;
-  this.initialize(obs,now);
+  this.initialize(obs,now);this.anchorSpeed=this.state.v.slice();
  }
  initialize(obs,now){
   const p=this.p,s=this.state, v=p.visits.find(x=>x.index===obs?.index)||p.visits.find(x=>x.id===obs?.id&&x.section===p.section)||p.visits[0];
   const base=dateStart(this.route.schedule.day)/1000;this.base=base;
-  const anchor=v?.stop?base+v.dep+this.delay:(obs?.time/1000-this.offset);
+  // Delay added since a passing record is time lost after it: the train is where it would
+  // have been that much earlier, not running slowly since the record.
+  const lost=Number.isFinite(obs?.reportedDelay)?Math.max(0,this.delay-obs.reportedDelay*60):0;
+  const anchor=v?.stop?base+v.dep+this.delay:(obs?.time/1000-this.offset+lost);
   let start=Number.isFinite(anchor)?anchor:now;this.t=Math.min(start,now);
   const idx=p.stops.findIndex(stop=>stop.x>v.x+.01);
   for(let i=0;i<N;i++){
@@ -58,10 +62,10 @@ export class Ensemble{
    s.mass[i]=m.mass+(m.extraMass||0)+((m.capacity||0)*(.1+.75*r())*.065);
    s.throttle[i]=.7+.3*r();s.brake[i]=m.brake*(.65+.30*r());s.bias[i]=.82+.18*r();s.ou[i]=normal(r)*.02;s.next[i]=idx<0?p.stops.length:idx;
    // Stop times are minute-truncated; stratified seconds, not CTC inner timestamps.
-   s.release[i]=v.stop?Math.max(this.t,start+(this.delay<0?-1:1)*(i+.5)/N*60):this.t;
+   s.release[i]=v.stop?Math.max(this.t,start+(this.delay<0?-1:1)*(i+.5)/N*60):Math.max(this.t,start);
    s.phase[i]=v.stop?4:1;s.cross[i]=start;s.lastCross[i]=v.x;s.crossIndex[i]=p.visits.indexOf(v)+1;s.violations[i]=0;
   }
-  this.observation=obs;this.smooth=null;this.selected=-1;
+  this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;
  }
  step(dt=DT){
   const s=this.state,p=this.p,t=this.t,r=this.random;
@@ -135,7 +139,10 @@ export class Ensemble{
   const oldDelay=this.delay;this.delay=delay*60;
   const changed=!this.observation||obs.index!==this.observation.index||(!obs.stop&&obs.time!==this.observation.time);
   if(!changed&&oldDelay===this.delay)return false;
-  let posteriorSpeed=null;
+  // The same record with a new delay: the speed it was passed at has not changed.
+  // Trains do not reverse: when only the delay grows, the shown one waits for the model.
+  const next=this.p.stops.find(stop=>stop.index>obs.index),shown=!changed&&!obs.stop&&this.delay>oldDelay?this.result(now)?.x:null;
+  let posteriorSpeed=!changed&&!obs.stop?this.anchorSpeed:null;
   if(changed&&!obs.stop){
    const v=this.events.get(obs.index),target=obs.time/1000-this.offset;
    if(v){const w=normalize(Array.from(v,(x,i)=>Number.isFinite(x)&&this.w[i]>0?Math.log(this.w[i])-.5*((x-target)/15)**2:-Infinity));if(w){
@@ -148,7 +155,10 @@ export class Ensemble{
   this.initialize(obs,now);
   if(!this.w.some(x=>x>0))this.w.fill(1/N);
   for(let i=0;i<N;i++){this.model[i]=models[i];for(const k of ['mass','throttle','brake','bias','ou'])this.state[k][i]=old[k][i];if(posteriorSpeed&&Number.isFinite(posteriorSpeed[i]))this.state.v[i]=posteriorSpeed[i];}
-  this.events.clear();this.eventSpeed.clear();this.selected=-1;this.smooth=null;return true;
+  this.anchorSpeed=this.state.v.slice();
+  this.events.clear();this.eventSpeed.clear();this.selected=-1;this.smooth=null;
+  if(Number.isFinite(shown))this.floor=next?Math.min(shown,next.x-SHORT_OF_STOP):shown;
+  return true;
  }
  result(now=this.t){
   const s=this.state;let total=this.w.reduce((a,b)=>a+b,0);if(total<=0)return null;
@@ -159,9 +169,13 @@ export class Ensemble{
   }else this.outSince=null;
   let i=this.selected,x=s.x[i];
   if(this.smooth){const u=clamp((now-this.smooth.at)/3,0,1);x+=this.smooth.offset*(1-u*u*(3-2*u));if(u===1)this.smooth=null;}
+  let waiting=this.t+DT<s.release[i];
+  if(this.floor!==null){
+   if(x<this.floor&&this.floor-x<=HOLD_LIMIT){x=this.floor;waiting=true;}else this.floor=null;
+  }
   const next=this.p.stops[s.next[i]],loc=this.p.locate(x);
   const stopped=s.v[i]<=.01?this.p.stops.find(z=>Math.abs(z.x-s.x[i])<.01):null;if(stopped){loc.from=stopped.id;loc.to=null;}
-  return {...loc,x,speed:s.v[i]*3.6,phase:['加速','巡航','惰行','煞車','停站','模型異常'][s.phase[i]],p10:s.x[quantile(s.x,w,.1)],p50:s.x[mid],p90:s.x[quantile(s.x,w,.9)],ess:ess(w),next:next?.id||null,eta:next?this.base+next.arr+this.delay:null,model:this.models.length===1?this.models[0]:'多車型系集',modeledAt:this.t,validParticles:w.filter(x=>x>0).length,finished:!next,late:s.stopError[i]};
+  return {...loc,x,speed:waiting?0:s.v[i]*3.6,phase:['加速','巡航','惰行','煞車','停站','模型異常'][s.phase[i]],p10:s.x[quantile(s.x,w,.1)],p50:s.x[mid],p90:s.x[quantile(s.x,w,.9)],ess:ess(w),next:next?.id||null,eta:next?this.base+next.arr+this.delay:null,model:this.models.length===1?this.models[0]:'多車型系集',modeledAt:this.t,validParticles:w.filter(x=>x>0).length,finished:!next,late:s.stopError[i]};
  }
  percentileTimes(){return Object.fromEntries([...this.events].map(([id,a])=>{const b=Array.from(a).filter(Number.isFinite).sort((x,y)=>x-y);return [this.route.visits[id]?.id+'#'+id,Object.fromEntries(PERCENTILES.map(p=>['P'+p,b.length?b[Math.min(b.length-1,Math.ceil(p*b.length/100)-1)]:null]))];}));}
 }
