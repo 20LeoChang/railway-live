@@ -4,17 +4,18 @@ const GONE = 30; // seconds a service stays listed after its departure time
 const hhmm = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB',
  {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Taipei'});
 
-// Upcoming departures from one station. The time shown is always the timetable's;
+// Upcoming trains at one station, including those that terminate there and take no passengers. The time shown is always the timetable's;
 // a running train supplies its delay and whether it has already called here.
 export function departures(schedules, positions, stationId, now, direction = null) {
  const running = new Map(positions.map(train => [train.key, train])), rows = [];
  for (const schedule of schedules) {
   if (direction !== null && Number(schedule.direction) !== direction) continue;
   const key = schedule.day + ':' + schedule.no, train = running.get(key), stops = schedule.stops;
-  for (let i = 0; i < stops.length - 1; i++) {
+  for (let i = 0; i < stops.length; i++) {
    if (stops[i].id !== stationId) continue;
    const base = dateStart(schedule.day) / 1000, known = train && train.delayKnown !== false;
-   const planned = base + stops[i].dep, due = planned + (train?.delay ?? 0) * 60;
+   const terminates = i === stops.length - 1;
+   const planned = base + (terminates ? stops[i].arr : stops[i].dep), due = planned + (train?.delay ?? 0) * 60;
    let state = 'later', arrival = base + stops[i].arr + (train?.delay ?? 0) * 60;
    if (train) {
     const next = stops.findIndex(stop => stop.id === train.next);
@@ -25,13 +26,13 @@ export function departures(schedules, positions, stationId, now, direction = nul
      if (arrival - now <= 60) state = 'arriving';
     }
    } else if (due < now - GONE) continue;
-   rows.push({key, schedule, train, planned, due, state, delay: known ? train.delay : null});
+   rows.push({terminates, key, schedule, train, planned, due, state, delay: known ? train.delay : null});
   }
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
 }
-export function statusText({schedule, train, state, delay}) {
- if (schedule.override?.outOfService) return '不載客';
+export function statusText({terminates, train, state, delay}) {
+ if (terminates) return '不載客';
  if (state === 'stopped') return '停靠中';
  if (state === 'arriving') return '進站中';
  if (delay === null) return train ? '依表定' : '表定';
@@ -99,7 +100,7 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   const local = label.name.startsWith('區間');
   button.dataset.key = row.key;
   button.disabled = !row.train;
-  const state = schedule.override?.outOfService ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
+  const state = row.terminates ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
   button.className = 'tra-pids-row ' + state + (local ? '' : ' express') + (/^(普悠瑪|復興)$/.test(label.name) ? ' dark' : '');
   button.style.setProperty('--kind', label.color);
   put(cells[0], hhmm(row.planned));

@@ -49,8 +49,6 @@ function trainFields(body) {
   if (!allowedModels.includes(body.model)) return null;
   fields.model=body.model;
  }
- if (body.outOfService != null && typeof body.outOfService !== 'boolean') return null;
- if (body.outOfService) fields.outOfService=true;
  const groups=body.carGroups??[];
  if(!Array.isArray(groups)||groups.length>16)return null;
  const counts=new Map();

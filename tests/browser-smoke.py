@@ -187,10 +187,9 @@ try:
      first.get_by_label('節數').fill('4')
      second.get_by_label('車廂型號').fill('PPT2000')
      second.get_by_label('節數').fill('8')
-     page.get_by_label('不載客',exact=False).check()
      page.get_by_role('button',name='儲存',exact=True).click()
      page.get_by_text('已儲存 129 次',exact=True).wait_for()
-     assert admin_state['override']=={'model':'E1000','frontUnit':'E1019','rearUnit':'E1020','outOfService':True,
+     assert admin_state['override']=={'model':'E1000','frontUnit':'E1019','rearUnit':'E1020',
       'carGroups':[{'model':'PPT1000','count':4},{'model':'PPT2000','count':8}]}
      page.get_by_role('button',name='還原此車次').click()
      page.get_by_text('已還原 129 次',exact=True).wait_for()

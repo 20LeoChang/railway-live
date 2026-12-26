@@ -119,12 +119,14 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(statusText(list([{...train,from:station,to:null,next:'1080'}],at+230)[0]),'停靠中');
  assert.equal(list([{...train,from:station,to:'1080',next:'1080'}],at+260).length,0);
  assert.equal(statusText(list([{...train,delay:0,delayKnown:false}],at-600)[0]),'依表定');
- assert.equal(statusText({...list([train],at+100)[0],schedule:{...s,override:{outOfService:true}}}),'不載客');
  // Order follows timetable plus delay: 129 due +4 min comes after an on-time train due +2 min.
  const other={...s,no:'131',stops:s.stops.map(stop=>({...stop,arr:stop.arr+120,dep:stop.dep+120}))};
  assert.deepEqual(departures([s,other],[train],station,at-600).map(row=>row.schedule.no),['131','129']);
- // Terminating trains are not departures.
- assert.equal(departures([s],[],s.stops.at(-1).id,at-600).length,0);
+ // A train ending here takes no passengers, however late, and leaves the list after arriving.
+ const last=s.stops.at(-1),end=base/1000+last.arr,ending=(positions,now)=>departures([s],positions,last.id,now);
+ assert.equal(statusText(ending([],end-600)[0]),'不載客');assert.equal(ending([],end-600)[0].planned,end);
+ assert.equal(statusText(ending([{...train,next:last.id,eta:end+240}],end+60)[0]),'不載客');
+ assert.equal(ending([],end+31).length,0);
 }
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
 const overnightEast={day,no:'512',stops:[
@@ -290,9 +292,6 @@ try{
  const groups=[{model:'PPT1000',count:4},{model:'ppt2000',count:8}];
  const units={...changes,frontUnit:'E1019',rearUnit:'E1020',carGroups:groups};
  assert.equal((await admin('trains','PUT',{...units,carCount:13})).status,400);
- assert.equal((await admin('trains','PUT',{day,no:'129',outOfService:'yes'})).status,400);
- assert.deepEqual((await (await admin('trains','PUT',{day,no:'129',outOfService:true})).json()).override,{outOfService:true});
- await admin('trains','PUT',units);
  assert.equal((await admin('trains','PUT',{...units,carGroups:[{model:'PPT1000',count:0}]})).status,400);
  const grouped=await admin('trains','PUT',units);
  assert.equal(grouped.status,200);

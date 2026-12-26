@@ -100,5 +100,3 @@ button.tra-pids-row>span:nth-child(6):empty{background:#4a4f58}
 .wide .tra-pids-clock time i{font-size:clamp(18px,2.6vmax,48px)}
 @keyframes tra-pids-blink{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.tra-pids-row.arriving>span:nth-child(7){animation:none}}
-.tra-admin .tra-admin-check{display:flex;align-items:center;gap:8px}
-.tra-admin .tra-admin-check input{width:auto}
