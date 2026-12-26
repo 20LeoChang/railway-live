@@ -56,28 +56,26 @@ body.tra-pids-open{overflow:hidden}
 #traPids header button{min-height:36px;padding:4px 12px;border:1px solid #566070;border-radius:9px;background:transparent;color:inherit}
 .tra-pids-screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;margin:0 6px 6px;font-weight:700}
 .tra-pids-panel{flex:1;min-width:0;min-height:0;container-type:inline-size}
-.tra-pids-panel>div{height:100%;display:flex;flex-direction:column;font-size:clamp(9px,4.6cqw,44px)}
+.tra-pids-panel>div{height:100%;display:flex;flex-direction:column;font-size:clamp(9px,5.05cqw,46px)}
 .tra-pids-panel h2{margin:0;padding:.1em .5em;font-size:1.1em;line-height:1.5;border-bottom:.22em solid #2b62d9}
 .tra-pids-panel.down h2{border-color:#2fae4e}
 .wide .tra-pids-panel.down h2{text-align:right}
 .tra-pids-panel h2 small{margin-left:.5em;font-size:.88em}
-#traPids .tra-pids-row{position:relative;display:grid;grid-template-columns:2.95em 3.2em 2.6em 3.2em 1.5em 2em minmax(3.8em,1fr);column-gap:.25em;align-items:center;box-sizing:border-box;width:100%;height:2.3em;margin:0;padding:0 .3em;border:0;border-radius:0;background:#1d1e22;color:#f5fbff;font:inherit;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;opacity:1}
+#traPids .tra-pids-row{position:relative;display:grid;grid-template-columns:2.95em 3.2em 2.6em 3.2em 1.6em minmax(3.8em,1fr);column-gap:.25em;align-items:center;box-sizing:border-box;width:100%;height:2.3em;margin:0;padding:0 .3em;border:0;border-radius:0;background:#1d1e22;color:#f5fbff;font:inherit;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;opacity:1}
 #traPids .tra-pids-row:nth-child(even){background:#303238}
 .tra-pids-row>span{position:relative;overflow:hidden}
-.tra-pids-row>span:nth-child(n+3):nth-child(-n+7){text-align:center}
+.tra-pids-row>span:nth-child(n+3):nth-child(-n+6){text-align:center}
 #traPids .tra-pids-head{height:1.7em;background:transparent;font-size:1em;color:#e6edf2}
 .tra-pids-head>span{font-size:.78em}
 .tra-pids-rows{flex:1;min-height:0;overflow:hidden}
 .tra-pids-row.express::before{content:"";position:absolute;left:6.8em;width:6.4em;top:.3em;bottom:.3em;border-radius:.4em;background:var(--kind)}
 .tra-pids-row.express>span:nth-child(3),.tra-pids-row.express>span:nth-child(4){color:#160b04}
-button.tra-pids-row>span:nth-child(6){justify-self:center;min-width:1.9em;height:1.55em;line-height:1.55em;border-radius:.35em;background:#e9f8ff;color:#14202a}
-button.tra-pids-row>span:nth-child(6):empty{background:#4a4f58}
 .tra-pids-row.express.dark>span:nth-child(3),.tra-pids-row.express.dark>span:nth-child(4){color:#fff}
 .tra-pids-row.long>span:nth-child(4){font-size:.78em}
-.tra-pids-row.late>span:nth-child(7){color:#ff5148}
-.tra-pids-row.closed>span:nth-child(7){color:#ffa02e}
-.tra-pids-row.arriving>span:nth-child(7),.tra-pids-row.stopped>span:nth-child(7){color:#7dff8e}
-.tra-pids-row.arriving>span:nth-child(7){animation:tra-pids-blink 1.4s steps(1) infinite}
+.tra-pids-row.late>span:nth-child(6){color:#ff5148}
+.tra-pids-row.closed>span:nth-child(6){color:#ffa02e}
+.tra-pids-row.arriving>span:nth-child(6),.tra-pids-row.stopped>span:nth-child(6){color:#7dff8e}
+.tra-pids-row.arriving>span:nth-child(6){animation:tra-pids-blink 1.4s steps(1) infinite}
 .tra-pids-empty{margin:0;padding:1.5em 1em;text-align:center;font-weight:500}
 .tra-pids-clock{display:flex;align-items:center;justify-content:center;gap:18px;color:#f5fbff}
 .tra-pids-clock p{margin:0 0 6px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
@@ -95,7 +93,7 @@ button.tra-pids-row>span:nth-child(6):empty{background:#4a4f58}
 .wide .tra-pids-clock time svg{height:clamp(24px,3.4vmax,64px)}
 .wide .tra-pids-clock time i{font-size:clamp(18px,2.6vmax,48px)}
 @keyframes tra-pids-blink{50%{opacity:.25}}
-@media(prefers-reduced-motion:reduce){.tra-pids-row.arriving>span:nth-child(7){animation:none}}
+@media(prefers-reduced-motion:reduce){.tra-pids-row.arriving>span:nth-child(6){animation:none}}
 .railway-beta2.tra-station-list #coreArea,.railway-beta2.tra-station-list #regionalArea,.railway-beta2 #platformStation,.railway-beta2 #regionalStation{display:none}
 .railway-beta2 [data-trip-station]{cursor:pointer}
 .railway-beta2 [data-trip-station]:active{background:#0875af14}

@@ -262,15 +262,6 @@ try{
  }
  const origin='https://railway.example';
  let cookie='';
- {
-  // Platforms are fetched once per minute however many boards ask, and blanks are dropped.
-  const mocked=globalThis.fetch;let calls=0;
-  globalThis.fetch=async(url,init)=>String(url).includes('StationLiveBoard')?(calls++,Response.json({StationLiveBoards:[{StationID:'1020',TrainNo:'129',Platform:'1B'},{StationID:'1020',TrainNo:'131',Platform:''}]})):mocked(url,init);
-  const ask=()=>cache.fetch(new Request('https://internal/api/tra-platforms')).then(r=>r.json());
-  const replies=await Promise.all([ask(),ask()]);await ask();
-  assert.deepEqual(replies[1].platforms,{'1020':{129:'1B'}});assert.equal(calls,1);
-  globalThis.fetch=mocked;
- }
  const admin=(path,method='GET',body,requestOrigin=origin)=>cache.fetch(new Request(origin+'/api/tra-admin/'+path,{
   method,headers:{Origin:requestOrigin,Cookie:cookie,'Content-Type':'application/json'},
   body:body===undefined?undefined:JSON.stringify(body),

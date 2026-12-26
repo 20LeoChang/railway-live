@@ -23,30 +23,13 @@ async function fetchJSON(url,token,init={}){
  if(!r.ok)throw Error('TDX HTTP '+r.status);return r.json();
 }
 export class TraCache extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.ctx=ctx;this.env=env;this.inflight=null;this.platforms={at:0,body:null,work:null};this.positions=new PositionStream();}
+ constructor(ctx,env){super(ctx,env);this.ctx=ctx;this.env=env;this.inflight=null;this.positions=new PositionStream();}
  async token(){
   const old=await this.ctx.storage.get('token');if(old?.expires>Date.now()+60000)return old.value;
   if(!this.env.TDX_CLIENT_ID||!this.env.TDX_CLIENT_SECRET)throw Error('TDX credentials not configured');
   const j=await fetchJSON('https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token',null,{method:'POST',body:new URLSearchParams({grant_type:'client_credentials',client_id:this.env.TDX_CLIENT_ID,client_secret:this.env.TDX_CLIENT_SECRET})});
   if(!j.access_token)throw Error('Invalid token response');
   await this.ctx.storage.put('token',{value:j.access_token,expires:Date.now()+Number(j.expires_in||300)*1000});return j.access_token;
- }
- // Platforms by station and train number, fetched only while someone has a station board open.
- async loadPlatforms(){
-  const cache=this.platforms;
-  if(!cache.work&&Date.now()-cache.at>=55000){
-   cache.at=Date.now();
-   cache.work=(async()=>{
-    const raw=await fetchJSON(API+'StationLiveBoard?%24format=JSON',await this.token()),platforms={};
-    for(const row of raw.StationLiveBoards??[]){
-     const platform=String(row.Platform??'').trim();
-     if(platform)(platforms[stationID(row.StationID)]??={})[String(row.TrainNo)]=platform;
-    }
-    cache.body={fetchedAt:cache.at,platforms};
-   })().finally(()=>{cache.work=null;});
-  }
-  try{await cache.work;}catch(e){if(!cache.body)return response({error:String(e.message||e)},502);}
-  return cache.body&&Date.now()-cache.body.fetchedAt<300000?response(cache.body):response({error:'Platforms unavailable'},502);
  }
  async getSchedules(day,yesterday,storage,overrides){
   const rows=[];
@@ -110,7 +93,6 @@ export class TraCache extends DurableObject{
   const url=new URL(request.url),p=url.pathname;
   if(p.startsWith('/api/tra-admin/'))return traAdmin(request,this.ctx.storage,this.env,loadLive);
   if(p==='/api/tra-positions')return request.method==='POST'?this.positions.publish(request,this.env.TRA_POSITION_TOKEN):this.positions.subscribe();
-  if(p==='/api/tra-platforms')return this.loadPlatforms();
   if(p==='/tick'){if(!this.inflight)this.inflight=this.tick().finally(()=>{this.inflight=null;});try{await this.inflight;return response({ok:true});}catch{return response({ok:false},502);}}
   return this.ctx.storage.transaction(async storage=>{
    const meta=await storage.get('meta');

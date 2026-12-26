@@ -44,7 +44,6 @@ class Handler(SimpleHTTPRequestHandler):
     r={'history':[{'id':'1000','index':0,'time':int(now*1000)-240000}]}
    elif path=='/api/tra-timetable':
     r={'scheduleRevision':'mock1','schedules':[{'day':day,'no':'129','type':'1108','name':'自強','direction':1,'stops':[{'id':'1000','arr':sec-300,'dep':sec-300},{'id':'1020','arr':sec+300,'dep':sec+360},{'id':'1080','arr':sec+1800,'dep':sec+1860}]}]}
-   elif path=='/api/tra-platforms':r={'platforms':{'1020':{'129':'1B'}}}
    else:r={'error':'mock unavailable for metro'}
    data=json.dumps(r).encode();self.send_response(200 if 'tra-' in path else 503);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data)
   else:super().do_GET()
@@ -116,8 +115,7 @@ try:
      board=page.locator('#traPids');row=board.locator('button.tra-pids-row')
      assert '板橋車站 · 模擬看板' in board.inner_text() and '北上' in board.inner_text()
      row.first.wait_for();assert row.count()==1 and board.locator('.down button.tra-pids-row').count()==1
-     page.wait_for_function("document.querySelector('button.tra-pids-row span:nth-child(6)').textContent==='1B'")
-     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','','1B','準點']
+     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','','準點']
      fits="[...document.querySelectorAll('#traPids button.tra-pids-row>span')].every(x=>x.scrollWidth<=x.clientWidth+1)"
      assert page.evaluate(fits)
      board.get_by_role('button',name='轉為橫式').click()

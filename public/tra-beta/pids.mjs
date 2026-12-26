@@ -43,7 +43,7 @@ const SEGMENTS = {a: 'M3 1h8l-2 2H5z', b: 'M12 2v8l-2-1V4z', c: 'M12 12v8l-2-2v-
 const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 const digit = value => '<svg viewBox="0 0 14 22" aria-hidden="true">' + [...DIGITS[value]].map(s => '<path d="' + SEGMENTS[s] + '"/>').join('') + '</svg>';
 
-const COLUMNS = ['時間', '開往', '車次', '車種', '經由', '月台', '狀態'];
+const COLUMNS = ['時間', '開往', '車次', '車種', '經由', '狀態'];
 // Compass names only make sense along the western main line.
 const WESTERN = ['west', 'mountain', 'coastal', 'south', 'chengzhui'];
 const panel = side => '<section class="tra-pids-panel ' + side + '"><div><h2></h2><div class="tra-pids-row tra-pids-head">' +
@@ -69,21 +69,13 @@ export function installPids({schedules, positions, network, name, kind, open}) {
  // Even-numbered trains run clockwise (direction 0), which is northbound in the west.
  const panels = [find('.up'), find('.down')].map((element, direction) =>
   ({direction, heading: element.querySelector('h2'), body: element.querySelector('.tra-pids-rows')}));
- let station = null, timer = null, lock = null, opener = null, turned = false, platforms = {}, platformsAt = 0;
+ let station = null, timer = null, lock = null, opener = null, turned = false;
 
  async function keepAwake() {
   try {
    const next = await navigator.wakeLock?.request('screen');
    if (root.hidden) next?.release(); else lock = next;
   } catch { /* The board still works when the screen may sleep. */ }
- }
- async function loadPlatforms() {
-  if (Date.now() - platformsAt < 60000) return;
-  platformsAt = Date.now();
-  try {
-   const reply = await fetch('/api/tra-platforms', {cache: 'no-store', signal: AbortSignal.timeout(20000)});
-   if (reply.ok) platforms = (await reply.json()).platforms ?? {};
-  } catch { /* Platforms stay blank until the next attempt. */ }
  }
  function createRow() {
   const button = document.createElement('button');
@@ -107,8 +99,7 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   put(cells[2], schedule.no);
   put(cells[3], label.name + (/^(自強|莒光|復興)$/.test(label.name) ? '號' : ''));
   put(cells[4], line === 1 ? '山' : line === 2 ? '海' : '');
-  put(cells[5], platforms[station.id]?.[schedule.no] ?? '');
-  put(cells[6], statusText(row));
+  put(cells[5], statusText(row));
  }
  function render() {
   const now = Date.now() / 1000, stage = find('.tra-pids-stage');
@@ -135,7 +126,6 @@ export function installPids({schedules, positions, network, name, kind, open}) {
    find('.hour').setAttribute('transform', 'rotate(' + (hour % 12 * 30 + minute / 2) + ')');
    find('.minute').setAttribute('transform', 'rotate(' + minute * 6 + ')');
   }
-  loadPlatforms();
  }
  function close() {
   if (root.hidden) return;
