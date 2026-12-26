@@ -1,5 +1,5 @@
 import {Network} from './routing.mjs';
-import {Ensemble,DT} from './particle.mjs';
+import {Ensemble,DT,reporting} from './particle.mjs';
 import {runningRecord} from './running.mjs';
 let net=null,schedules=new Map(),active=new Map(),feed=null,visible=true,cursor=0,pump=null,correction=0;
 const prepared=new WeakMap();
@@ -14,6 +14,7 @@ function prepare(schedule){
 }
 function reconcile(){
  if(!net||!feed)return;
+ for(const r of feed.trains||[])for(const record of [...(r.history||[]),r.current])if(record&&!record.scheduled)reporting.add(record.id);
  const seen=new Set(),now=Date.now()/1000,live=new Map((feed.trains||[]).map(r=>[r.key,r]));
  for(const [key,schedule] of schedules){
   const {revision,route}=prepare(schedule);let a=active.get(key);
