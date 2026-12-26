@@ -13,9 +13,25 @@ export function trainLeg(route, train) {
  const stops = visits.filter(v => v.stop);
  const previous = stops.findLast(v => v.x <= x), next = stops.find(v => v.x > x);
  if (!previous) return null;
- return {from: previous.id, to: next?.id ?? null, progress: next ? (x - previous.x) / (next.x - previous.x) : 1,
+ return {x, from: previous.id, to: next?.id ?? null, progress: next ? (x - previous.x) / (next.x - previous.x) : 1,
   standing: standing ? (standing.stop ? 'stop' : 'pass') : null,
   between: standing ? [standing.id] : [stations.findLast(v => v.x <= x)?.id, stations.find(v => v.x > x)?.id].filter(Boolean)};
+}
+
+// The train's place among timetable rows, as a fractional row index: 2.4 is 40% of
+// the distance from the third row to the fourth. Null when it cannot be placed.
+export function rowProgress(route, ids, x) {
+ const rows = [];
+ let cursor = 0;
+ ids.forEach((id, index) => {
+  const found = route.visits.findIndex((v, i) => i >= cursor && v.id === id);
+  if (found < 0) return;
+  cursor = found + 1;
+  rows.push({index, x: route.visits[found].x});
+ });
+ const from = rows.findLast(row => row.x <= x), to = rows.find(row => row.x > x);
+ if (!from) return null;
+ return to ? from.index + (to.index - from.index) * (x - from.x) / (to.x - from.x) : from.index;
 }
 
 export function placeText({standing, between}, name) {

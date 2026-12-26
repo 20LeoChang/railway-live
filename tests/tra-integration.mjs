@@ -7,7 +7,7 @@ import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
-import {placeText,trainLeg} from '../public/tra-beta/leg.mjs';
+import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
@@ -142,6 +142,13 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
   assert.equal(say({x:at('猴硐'),from:id('猴硐'),to:null}),'福隆 瑞芳 停在 猴硐');
   assert.equal(say({x:at('八堵'),from:id('八堵'),to:null}),'八堵  停靠 八堵');
   const g=trainLeg(r,{x:at('猴硐'),from:id('三貂嶺'),to:id('猴硐')});assert(g.progress>.5&&g.progress<1);
+  // Among stops only, and among every station, the dot sits at the same real place.
+  const stopsOnly=names.map(id),every=r.visits.map(v=>v.id).filter(i=>!i.startsWith('X-')),half=(at('三貂嶺')+at('猴硐'))/2;
+  assert.equal(rowProgress(r,stopsOnly,at('猴硐')),g.progress);
+  assert.equal(rowProgress(r,stopsOnly,at('瑞芳')),1);
+  assert.equal(rowProgress(r,every,at('猴硐')),every.indexOf(id('猴硐')));
+  assert(Math.abs(rowProgress(r,every,half)-every.indexOf(id('三貂嶺'))-.5)<1e-9);
+  assert.equal(rowProgress(r,stopsOnly,at('八堵')+5),2);
  }
  const via=(tripLine,names)=>{
   const stops=names.map((name,i)=>({id:id(name),arr:i*14400,dep:i*14400+60})),route=net.route({day,no:'1',tripLine,stops});

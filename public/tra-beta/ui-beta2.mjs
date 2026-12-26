@@ -4,7 +4,7 @@ import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
 import {installPids} from './pids.mjs';
-import {placeText,trainLeg} from './leg.mjs';
+import {placeText,rowProgress,trainLeg} from './leg.mjs';
 import {installStations} from './stations.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -149,7 +149,7 @@ export async function install(bridge){
    }
    const ids=plan.map(stop=>stop.id);
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
-   const progress=t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
+   const progress=leg?rowProgress(routeCache.get(key),ids,leg.x):t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
    const marker=markers.get(key)?.getLatLng();
    return {leg:leg&&{from:name(leg.from),to:leg.to&&name(leg.to),progress:leg.progress,place:placeText(leg,name)},title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
     equipment:edit?[edit.model||t.model,
