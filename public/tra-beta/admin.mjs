@@ -24,6 +24,7 @@ export function installAdmin(parent, onUpdate) {
    </fieldset>
    <label>編組<input name="consist" maxlength="32" placeholder="例如 E1019／E1020"></label>
    <label>總車輛數（含車頭）<input name="carCount" type="number" min="1" max="32" placeholder="沿用原資料"></label>
+   <label class="tra-admin-check"><input name="outOfService" type="checkbox">不載客（顯示於 PIDS 看板）</label>
    <div class="row">
     <button type="submit">儲存</button>
     <button type="button" data-reset>還原此車次</button>
@@ -70,6 +71,7 @@ export function installAdmin(parent, onUpdate) {
  function chooseTrain() {
   const train = data.trains.find(t=>runKey(t)===fields.no.value);
   for (const key of ['serviceName','model','carModel','consist','carCount','frontUnit','rearUnit']) fields[key].value = train?.override[key] ?? '';
+  fields.outOfService.checked=Boolean(train?.override.outOfService);
   legacyLabel.hidden=!fields.carModel.value;
   groupList.replaceChildren();
   addGroupButton.disabled=false;
@@ -132,6 +134,7 @@ export function installAdmin(parent, onUpdate) {
     count:row.querySelector('[data-car-count]').valueAsNumber,
    })),
    consist:reset?'':fields.consist.value,
+   outOfService:!reset&&fields.outOfService.checked,
    carCount:reset||!fields.carCount.value?null:fields.carCount.valueAsNumber,
   });
   train.override=result.override;

@@ -118,8 +118,8 @@ try:
      assert '板橋車站 · 模擬看板' in board.inner_text() and '北上' in board.inner_text()
      row.first.wait_for();assert row.count()==1 and board.locator('.down button.tra-pids-row').count()==1
      page.wait_for_function("document.querySelector('button.tra-pids-row span:nth-child(6)').textContent==='1B'")
-     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','','1B','準點','桃園']
-     fits="[...document.querySelectorAll('#traPids button.tra-pids-row>span:not(.stops)')].every(x=>x.scrollWidth<=x.clientWidth+1)"
+     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','','1B','準點']
+     fits="[...document.querySelectorAll('#traPids button.tra-pids-row>span')].every(x=>x.scrollWidth<=x.clientWidth+1)"
      assert page.evaluate(fits)
      board.get_by_role('button',name='轉為橫式').click()
      assert page.evaluate("document.querySelector('.tra-pids-stage').className").endswith('turned wide') and page.evaluate(fits)
@@ -187,9 +187,10 @@ try:
      first.get_by_label('節數').fill('4')
      second.get_by_label('車廂型號').fill('PPT2000')
      second.get_by_label('節數').fill('8')
+     page.get_by_label('不載客',exact=False).check()
      page.get_by_role('button',name='儲存',exact=True).click()
      page.get_by_text('已儲存 129 次',exact=True).wait_for()
-     assert admin_state['override']=={'model':'E1000','frontUnit':'E1019','rearUnit':'E1020',
+     assert admin_state['override']=={'model':'E1000','frontUnit':'E1019','rearUnit':'E1020','outOfService':True,
       'carGroups':[{'model':'PPT1000','count':4},{'model':'PPT2000','count':8}]}
      page.get_by_role('button',name='還原此車次').click()
      page.get_by_text('已還原 129 次',exact=True).wait_for()

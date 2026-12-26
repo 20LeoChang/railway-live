@@ -25,12 +25,13 @@ export function departures(schedules, positions, stationId, now, direction = nul
      if (arrival - now <= 60) state = 'arriving';
     }
    } else if (due < now - GONE) continue;
-   rows.push({key, schedule, train, index: i, planned, due, state, delay: known ? train.delay : null});
+   rows.push({key, schedule, train, planned, due, state, delay: known ? train.delay : null});
   }
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
 }
-export function statusText({train, state, delay}) {
+export function statusText({schedule, train, state, delay}) {
+ if (schedule.override?.outOfService) return '不載客';
  if (state === 'stopped') return '停靠中';
  if (state === 'arriving') return '進站中';
  if (delay === null) return train ? '依表定' : '表定';
@@ -42,7 +43,7 @@ const SEGMENTS = {a: 'M3 1h8l-2 2H5z', b: 'M12 2v8l-2-1V4z', c: 'M12 12v8l-2-2v-
 const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 const digit = value => '<svg viewBox="0 0 14 22" aria-hidden="true">' + [...DIGITS[value]].map(s => '<path d="' + SEGMENTS[s] + '"/>').join('') + '</svg>';
 
-const COLUMNS = ['時間', '開往', '車次', '車種', '經由', '月台', '狀態', '沿途停靠'];
+const COLUMNS = ['時間', '開往', '車次', '車種', '經由', '月台', '狀態'];
 // Compass names only make sense along the western main line.
 const WESTERN = ['west', 'mountain', 'coastal', 'south', 'chengzhui'];
 const panel = side => '<section class="tra-pids-panel ' + side + '"><div><h2></h2><div class="tra-pids-row tra-pids-head">' +
@@ -88,7 +89,7 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'tra-pids-row';
-  button.innerHTML = '<span></span>'.repeat(7) + '<span class="stops"><i></i></span>';
+  button.innerHTML = '<span></span>'.repeat(COLUMNS.length);
   button.onclick = () => { const key = button.dataset.key; close(); open(key); };
   return button;
  }
@@ -98,7 +99,8 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   const local = label.name.startsWith('區間');
   button.dataset.key = row.key;
   button.disabled = !row.train;
-  button.className = 'tra-pids-row ' + row.state + (local ? '' : ' express') + (row.delay > 0 && row.state === 'later' ? ' late' : '');
+  const state = schedule.override?.outOfService ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
+  button.className = 'tra-pids-row ' + state + (local ? '' : ' express') + (/^(普悠瑪|復興)$/.test(label.name) ? ' dark' : '');
   button.style.setProperty('--kind', label.color);
   put(cells[0], hhmm(row.planned));
   put(cells[1], name(schedule.stops.at(-1).id));
@@ -107,11 +109,6 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   put(cells[4], line === 1 ? '山' : line === 2 ? '海' : '');
   put(cells[5], platforms[station.id]?.[schedule.no] ?? '');
   put(cells[6], statusText(row));
-  const calls = cells[7].firstChild, text = schedule.stops.slice(row.index + 1).map(stop => name(stop.id)).join('、');
-  if (calls.textContent !== text) {
-   calls.textContent = text;
-   calls.style.animationDuration = Math.max(6, text.length * .42) + 's';
-  }
  }
  function render() {
   const now = Date.now() / 1000, stage = find('.tra-pids-stage');
