@@ -1,6 +1,7 @@
 import {Network} from './routing.mjs';
 import {Ensemble,DT} from './particle.mjs';
 import {runningRecord} from './running.mjs';
+import {heldPosition,isLive,overdue} from './hold.mjs';
 let net=null,schedules=new Map(),active=new Map(),feed=null,visible=true,cursor=0,pump=null,correction=0;
 const prepared=new WeakMap();
 function prepare(schedule){
@@ -24,7 +25,11 @@ function reconcile(){
    if(!path.visits.some(v=>v.index===r.current.index&&v.id===r.current.id))continue;
    const engine=new Ensemble(path,r.current.section,r.current,r.delay,r.type,now);
    a={engine,section:r.current.section,type:r.type,r,schedule,revision,correction:++correction};active.set(key,a);
-  }else{if(a.engine.assimilate(r.current,r.delay,now))a.correction=++correction;a.r=r;}
+  }else{
+   // Only a record from another station shows that a held train has moved on.
+   if(a.hold&&(r.current.index!==a.r.current.index||r.current.time!==a.r.current.time))a.hold=null;
+   if(a.engine.assimilate(r.current,r.delay,now))a.correction=++correction;a.r=r;
+  }
   seen.add(key);
  }
  for(const k of active.keys())if(!seen.has(k))active.delete(k);
@@ -48,7 +53,9 @@ function publish(){
  const now=Date.now()/1000,positions=[],pendingKeys=[];let invalid=0;
  for(const [key,a] of active){
   if(now-a.engine.t>3){pendingKeys.push(key);continue;}
-  const p=a.engine.result(now);if(!p||!p.ll){invalid++;
+  if(!a.hold&&isLive(a.r,now)&&(a.hold=overdue(a.engine,now)))a.correction=++correction;
+  let p=a.engine.result(now);if(p&&a.hold)p=heldPosition(a.engine,a.hold,p,now);
+  if(!p||!p.ll){invalid++;
    if(!a.recovered&&!a.engine.w.some(Boolean)){
     a.engine=new Ensemble(a.engine.route,a.section,a.r.current,a.r.delay,a.type,now);
     a.recovered=true;
@@ -57,7 +64,7 @@ function publish(){
    }
    continue;}
   const r=a.r;
-  positions.push({...p,key,correction:a.correction,no:r.no,day:r.day,type:r.type,delay:r.delay,sourceAt:r.sourceAt,lastSeen:r.lastSeen,anchor:r.current.scheduled?null:r.current,estimated:r.estimated,delayKnown:r.delayKnown??true,origin:a.schedule.stops[0].id,dest:a.schedule.stops.at(-1).id,name:a.schedule.name,direction:a.schedule.direction});
+  positions.push({...p,key,correction:a.correction,no:r.no,day:r.day,type:r.type,delay:r.delay+(p.heldMinutes??0),sourceAt:r.sourceAt,lastSeen:r.lastSeen,anchor:r.current.scheduled?null:r.current,estimated:r.estimated,delayKnown:r.delayKnown??true,origin:a.schedule.stops[0].id,dest:a.schedule.stops.at(-1).id,name:a.schedule.name,direction:a.schedule.direction});
  }
  postMessage({kind:'positions',positions,pending:pendingKeys.length,pendingKeys,invalid,active:active.size,scheduleRevision:feed.scheduleRevision,sourceAt:feed.sourceAt,fetchedAt:feed.fetchedAt,error:feed.error});
 }

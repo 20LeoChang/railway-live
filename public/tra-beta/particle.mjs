@@ -44,7 +44,7 @@ export class Ensemble{
   this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
   this.state=Object.fromEntries(FIELDS.map(k=>[k,new Float64Array(N)]));this.w=new Float64Array(N).fill(1/N);this.collect=collect;this.crossings=collect?new Map():null;
   this.events=new Map();this.eventSpeed=new Map();this.selected=-1;this.lastSwitch=-Infinity;this.outSince=null;this.smooth=null;
-  this.initialize(obs,now);
+  this.initialize(obs,now);this.anchorSpeed=this.state.v.slice();
  }
  initialize(obs,now){
   const p=this.p,s=this.state, v=p.visits.find(x=>x.index===obs?.index)||p.visits.find(x=>x.id===obs?.id&&x.section===p.section)||p.visits[0];
@@ -135,7 +135,8 @@ export class Ensemble{
   const oldDelay=this.delay;this.delay=delay*60;
   const changed=!this.observation||obs.index!==this.observation.index||(!obs.stop&&obs.time!==this.observation.time);
   if(!changed&&oldDelay===this.delay)return false;
-  let posteriorSpeed=null;
+  // The same record with a new delay: the speed it was passed at has not changed.
+  let posteriorSpeed=!changed&&!obs.stop?this.anchorSpeed:null;
   if(changed&&!obs.stop){
    const v=this.events.get(obs.index),target=obs.time/1000-this.offset;
    if(v){const w=normalize(Array.from(v,(x,i)=>Number.isFinite(x)&&this.w[i]>0?Math.log(this.w[i])-.5*((x-target)/15)**2:-Infinity));if(w){
@@ -148,6 +149,7 @@ export class Ensemble{
   this.initialize(obs,now);
   if(!this.w.some(x=>x>0))this.w.fill(1/N);
   for(let i=0;i<N;i++){this.model[i]=models[i];for(const k of ['mass','throttle','brake','bias','ou'])this.state[k][i]=old[k][i];if(posteriorSpeed&&Number.isFinite(posteriorSpeed[i]))this.state.v[i]=posteriorSpeed[i];}
+  this.anchorSpeed=this.state.v.slice();
   this.events.clear();this.eventSpeed.clear();this.selected=-1;this.smooth=null;return true;
  }
  result(now=this.t){
