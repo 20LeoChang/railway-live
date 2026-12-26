@@ -12,6 +12,7 @@ import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
+import {archiveFinished,pruneArchive} from '../src/tra-archive.mjs';
 import worker from '../src/worker.mjs';
 const data=JSON.parse(fs.readFileSync(new URL('../public/tra-beta/network.json',import.meta.url))),net=new Network(data),day='2026-12-24',base=dateStart(day),now=base+14*3600000;
 assert.equal(data.edges.length,247);assert.equal(Object.keys(data.stations).length,245);
@@ -343,7 +344,7 @@ class Storage{
  async get(k){return this.m.get(k);}
  async put(k,v){this.m.set(k,structuredClone(v));}
  async delete(k){this.m.delete(k);}
- async list({prefix}){return new Map([...this.m].filter(([k])=>k.startsWith(prefix)));}
+ async list({prefix,end,limit}){return new Map([...this.m].filter(([k])=>k.startsWith(prefix)&&(!end||k<end)).sort(([a],[b])=>a<b?-1:1).slice(0,limit));}
 }
 const adminPassword='local-test-only-password-1234';
 const cache=new TraCache({storage:new Storage()},{
@@ -361,6 +362,16 @@ try{
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains[0].lastSeen,meta.fetchedAt);
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+k))).json()).history.length,1);
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+k))).json()).delays.length,1);
+  // Once a run leaves the board its records are archived, joined if it comes back, and dropped after a day.
+  const box=new Storage(),run={day,history:[{id:'1000',index:0,time:1,reportedDelay:0,seen:2}],delays:[[1,0]]};
+  await archiveFinished(box,{[k]:run},{},[day]);
+  await archiveFinished(box,{[k]:{...run,history:[{id:'1020',index:2,time:9,reportedDelay:4}],delays:[[8,4]]}},{},[day]);
+  assert.deepEqual(await box.get('archive:'+k),{history:[{id:'1000',index:0,time:1,reportedDelay:0},{id:'1020',index:2,time:9,reportedDelay:4}],delays:[[1,0],[8,4]]});
+  await archiveFinished(box,{'2020-01-01:9':{...run,day:'2020-01-01'}},{},[day]);assert.equal(await box.get('archive:2020-01-01:9'),undefined);
+  await box.put('archive:2020-01-01:9',{});await box.put('ttrow:2020-01-01:9',{});await pruneArchive(box,day);
+  assert.deepEqual([...box.m.keys()].sort(),['archive:'+k,'ttrow:2020-01-01:9']);
+  await cache.ctx.storage.put('archive:'+day+':777',{history:[{id:'1000',index:0,time:1,reportedDelay:3}],delays:[]});
+  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+day+':777'))).json()).history[0].reportedDelay,3);
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains[0].delays,undefined);
   await cache.ctx.storage.put('meta',meta);
  }
