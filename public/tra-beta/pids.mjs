@@ -49,6 +49,8 @@ export function viaLine(lines, route, stop) {
  // A train ending here is labelled by the mountain or coastal line it arrived on.
  if (!ahead.length) return {mountain: '山', coastal: '海'}[route.legs.at(-1)?.e.line] ?? '-';
  for (const {a, b, e} of ahead) {
+  // Liujia trains share the Neiwan line between Hsinchu and Zhuzhong.
+  if (e.line === 'neiwan' && route.legs.some(leg => leg.e.line === 'liujia')) return VIA.liujia;
   if (VIA[e.line]) return VIA[e.line];
   if (e.line !== 'east') continue;
   const at = Math.min(east.indexOf(a), east.indexOf(b));
