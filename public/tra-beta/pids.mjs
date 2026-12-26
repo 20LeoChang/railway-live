@@ -26,7 +26,7 @@ export function departures(schedules, positions, stationId, now, direction = nul
      if (arrival - now <= 60) state = 'arriving';
     }
    } else if (due < now - GONE) continue;
-   rows.push({terminates, key, schedule, train, planned, due, state, delay: known ? train.delay : null});
+   rows.push({terminates, stop: stops[i], key, schedule, train, planned, due, state, delay: known ? train.delay : null});
   }
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
@@ -36,6 +36,28 @@ export function statusText({terminates, state, delay}) {
  if (state === 'stopped') return '停靠中';
  if (state === 'arriving') return '進站中';
  return delay > 0 ? '晚' + delay + '分' : delay < 0 ? '早' + -delay + '分' : '準點';
+}
+
+const VIA = {mountain: '山', coastal: '海', southlink: '南迴', neiwan: '內灣', liujia: '六家', jiji: '集集', shalun: '沙崙', pingxi: '平溪', shenao: '深澳'};
+// The first named line a train takes after this station; "-" when none lies ahead.
+// `route` comes from Network.route and `stop` is the schedule's call at the station.
+export function viaLine(lines, route, stop) {
+ const east = lines.east, hualien = east.indexOf('7000'), suao = east.indexOf('7130');
+ const visit = route.visits.find(v => v.stop && v.id === stop.id && v.dep === stop.dep);
+ if (!visit) return '-';
+ const ahead = route.legs.filter(leg => leg.start >= visit.x - .01);
+ // A train ending here is labelled by the mountain or coastal line it arrived on.
+ if (!ahead.length) return {mountain: '山', coastal: '海'}[route.legs.at(-1)?.e.line] ?? '-';
+ // Badu, the last entry, is where the east line leaves the western one.
+ const inEast = east.slice(0, -1).includes(stop.id);
+ for (const {a, b, e} of ahead) {
+  if (VIA[e.line]) return VIA[e.line];
+  if (e.line !== 'east') continue;
+  const at = Math.min(east.indexOf(a), east.indexOf(b));
+  if (!inEast || at < hualien) return '東線';
+  if (at < suao) return '北迴';
+ }
+ return '-';
 }
 
 // Seven-segment digits like the clock on the station board.
@@ -54,7 +76,7 @@ const analog = () => '<svg class="tra-pids-analog" viewBox="-50 -50 100 100" ari
   return '<text x="' + (Math.sin(angle) * 39).toFixed(1) + '" y="' + (-Math.cos(angle) * 39).toFixed(1) + '">' + (i + 1) + '</text>';
  }).join('') + '<path class="hour" d="M0 6V-24"/><path class="minute" d="M0 8V-35"/><circle class="pin" r="2.5"/></svg>';
 
-export function installPids({schedules, positions, network, name, kind, open}) {
+export function installPids({schedules, positions, network, route, name, kind, open}) {
  const root = document.createElement('section');
  root.id = 'traPids';
  root.hidden = true;
@@ -77,6 +99,12 @@ export function installPids({schedules, positions, network, name, kind, open}) {
    if (root.hidden) next?.release(); else lock = next;
   } catch { /* The board still works when the screen may sleep. */ }
  }
+ // Routes do not change while a timetable is loaded, so each call is worked out once.
+ const viaCache = new WeakMap();
+ function via({schedule, stop}) {
+  if (!viaCache.has(stop)) viaCache.set(stop, viaLine(network().lines, route(schedule), stop));
+  return viaCache.get(stop);
+ }
  function createRow() {
   const button = document.createElement('button');
   button.type = 'button';
@@ -87,7 +115,7 @@ export function installPids({schedules, positions, network, name, kind, open}) {
  }
  function put(element, text) { if (element.textContent !== text) element.textContent = text; }
  function fill(button, row) {
-  const {schedule} = row, cells = button.children, label = kind(row), line = Number(schedule.tripLine);
+  const {schedule} = row, cells = button.children, label = kind(row);
   const local = label.name.startsWith('區間');
   button.dataset.key = row.key;
   button.disabled = !row.train;
@@ -98,7 +126,7 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   put(cells[1], name(schedule.stops.at(-1).id));
   put(cells[2], schedule.no);
   put(cells[3], label.name + (/^(自強|莒光|復興)$/.test(label.name) ? '號' : ''));
-  put(cells[4], line === 1 ? '山' : line === 2 ? '海' : '');
+  put(cells[4], via(row));
   put(cells[5], statusText(row));
  }
  function render() {

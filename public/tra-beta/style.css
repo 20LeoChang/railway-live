@@ -56,12 +56,12 @@ body.tra-pids-open{overflow:hidden}
 #traPids header button{min-height:36px;padding:4px 12px;border:1px solid #566070;border-radius:9px;background:transparent;color:inherit}
 .tra-pids-screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;margin:0 6px 6px;font-weight:700}
 .tra-pids-panel{flex:1;min-width:0;min-height:0;container-type:inline-size}
-.tra-pids-panel>div{height:100%;display:flex;flex-direction:column;font-size:clamp(9px,5.05cqw,46px)}
+.tra-pids-panel>div{height:100%;display:flex;flex-direction:column;font-size:clamp(9px,4.95cqw,46px)}
 .tra-pids-panel h2{margin:0;padding:.1em .5em;font-size:1.1em;line-height:1.5;border-bottom:.22em solid #2b62d9}
 .tra-pids-panel.down h2{border-color:#2fae4e}
 .wide .tra-pids-panel.down h2{text-align:right}
 .tra-pids-panel h2 small{margin-left:.5em;font-size:.88em}
-#traPids .tra-pids-row{position:relative;display:grid;grid-template-columns:2.95em 3.2em 2.6em 3.2em 1.6em minmax(3.8em,1fr);column-gap:.25em;align-items:center;box-sizing:border-box;width:100%;height:2.3em;margin:0;padding:0 .3em;border:0;border-radius:0;background:#1d1e22;color:#f5fbff;font:inherit;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;opacity:1}
+#traPids .tra-pids-row{position:relative;display:grid;grid-template-columns:2.95em 3.2em 2.6em 3.2em 2.1em minmax(3.5em,1fr);column-gap:.25em;align-items:center;box-sizing:border-box;width:100%;height:2.3em;margin:0;padding:0 .3em;border:0;border-radius:0;background:#1d1e22;color:#f5fbff;font:inherit;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;opacity:1}
 #traPids .tra-pids-row:nth-child(even){background:#303238}
 .tra-pids-row>span{position:relative;overflow:hidden}
 .tra-pids-row>span:nth-child(n+3):nth-child(-n+6){text-align:center}

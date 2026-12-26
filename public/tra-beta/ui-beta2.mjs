@@ -62,7 +62,7 @@ export async function install(bridge){
  installAdmin(bridge.more,timetable);
  const location=installLocation(bridge);
  const pids=installPids({
-  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,name:id=>name(id),
+  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,route:schedule=>graph.route(schedule),name:id=>name(id),
   kind:({schedule,train})=>{const {kind,color}=identity(train??{...schedule,model:modelsFor(schedule)[0]},schedule.override);return {name:kind,color};},
   open:key=>select(key,true),
  });

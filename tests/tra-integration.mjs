@@ -7,7 +7,7 @@ import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
-import {departures,statusText} from '../public/tra-beta/pids.mjs';
+import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
@@ -128,6 +128,22 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(statusText(ending([],end-600)[0]),'不載客');assert.equal(ending([],end-600)[0].planned,end);
  assert.equal(statusText(ending([{...train,next:last.id,eta:end+240}],end+60)[0]),'不載客');
  assert.equal(ending([],end+31).length,0);
+}
+{
+ const id=name=>Object.values(data.stations).find(s=>s.name===name).id;
+ const via=(tripLine,names)=>{
+  const stops=names.map((name,i)=>({id:id(name),arr:i*14400,dep:i*14400+60})),route=net.route({day,no:'1',tripLine,stops});
+  return names.map((name,i)=>name+viaLine(data.lines,route,stops[i])).join(' ');
+ };
+ assert.equal(via(1,['花蓮','宜蘭','臺北','彰化','潮州']),'花蓮北迴 宜蘭山 臺北山 彰化- 潮州-');
+ assert.equal(via(2,['花蓮','宜蘭','臺北','彰化','潮州']),'花蓮北迴 宜蘭海 臺北海 彰化- 潮州-');
+ assert.equal(via(0,['臺北','八堵','宜蘭','花蓮','臺東']),'臺北東線 八堵東線 宜蘭北迴 花蓮東線 臺東-');
+ assert.equal(via(0,['臺東','花蓮','宜蘭','樹林']),'臺東東線 花蓮北迴 宜蘭- 樹林-');
+ assert.equal(via(1,['高雄','臺中','臺北','花蓮']),'高雄山 臺中山 臺北東線 花蓮-');
+ assert.equal(via(0,['臺南','高雄','臺東']),'臺南南迴 高雄南迴 臺東-');
+ assert.equal(via(0,['臺北','基隆']),'臺北- 基隆-');
+ assert.equal(via(1,['彰化','臺中','豐原']),'彰化山 臺中山 豐原山');
+ assert.equal(via(0,['新竹','竹中','內灣']),'新竹內灣 竹中內灣 內灣-');
 }
 {
  const ids=line=>lineStations(data,line),east=['','east',null,'7000'];

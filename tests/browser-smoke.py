@@ -115,7 +115,7 @@ try:
      board=page.locator('#traPids');row=board.locator('button.tra-pids-row')
      assert '板橋車站 · 模擬看板' in board.inner_text() and '北上' in board.inner_text()
      row.first.wait_for();assert row.count()==1 and board.locator('.down button.tra-pids-row').count()==1
-     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','','準點']
+     assert row.locator(':scope > span').all_inner_texts()[1:]==['桃園','129','自強號','-','準點']
      fits="[...document.querySelectorAll('#traPids button.tra-pids-row>span')].every(x=>x.scrollWidth<=x.clientWidth+1)"
      assert page.evaluate(fits)
      board.get_by_role('button',name='轉為橫式').click()
