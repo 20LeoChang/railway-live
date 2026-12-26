@@ -265,6 +265,19 @@ const missingRawBound=timetableRows(interpolationSchedule,{visits:interpolationV
  report(1,0,1),report(7,120),
 ],true,base+(interpolationStart+20*60)*1000);
 assert(missingRawBound.slice(2,7).every(row=>row.delta===null));
+{
+ // A local train through stations that never report (Badu to Shulin on 2026-12-26).
+ const id=name=>Object.values(data.stations).find(x=>x.name===name).id,sec=t=>{const [h,m]=t.split(':');return h*3600+m*60;};
+ const stops=[['七堵','16:27','16:32'],['百福','16:35','16:36'],['五堵','16:39','16:40'],['汐止','16:42','16:43'],['汐科','16:45','16:45'],['南港','16:50','16:50'],['松山','16:54','16:55']].map(([n,a,d])=>({id:id(n),arr:sec(a),dep:sec(d)}));
+ const local={day,no:'4038',type:'1131',name:'區間',direction:1,stops},r=net.route(local);
+ const seen=(name,time,reportedDelay)=>{const v=r.visits.find(v=>v.id===id(name));return {id:v.id,index:v.index,time:base+sec(time)*1000,reportedDelay};};
+ const rows=timetableRows(local,r,[seen('七堵','16:27',0),seen('汐止','16:45',3),seen('南港','16:51',1)],false,base+sec('16:52')*1000);
+ const minutes=rows.map(x=>[x.arrivalDelta,x.departureDelta].map(d=>d===null?null:d/60));
+ assert.deepEqual(minutes,[[0,1],[2,2],[2,3],[3,3],[2,2],[1,null],[null,null]]);
+ assert.deepEqual(rows.map(x=>Boolean(x.interpolated)),[false,true,true,false,true,false,false]);
+ // Without a delay on both sides there is nothing to estimate from.
+ assert.equal(timetableRows(local,r,[seen('七堵','16:27',null),seen('汐止','16:45',3)],false,base+sec('16:52')*1000)[1].arrivalDelta,null);
+}
 const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
 for(const duration of [300,600,1200]){
  const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));

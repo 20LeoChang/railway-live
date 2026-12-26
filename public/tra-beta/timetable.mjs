@@ -2,6 +2,7 @@ import {dateStart} from './routing.mjs';
 import {passOffset} from './vehicles.mjs';
 
 const MAX_MISSING_PASS_STATIONS = 5;
+const MAX_MISSING_STOPS = 5;
 
 export function timetableRows(schedule, route, history, showPassing, now = Date.now(), planned = new Map()) {
  const base = dateStart(schedule.day), offset = passOffset(schedule) * 1000;
@@ -35,6 +36,8 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   }
  }
  const interpolated = new Map();
+ // Many small stations never report, so stops between two records take a delay in between.
+ const estimatedStops = new Map();
  let previousIndex = null;
  for (const v of visits) {
   const right = seen.get(v.index);
@@ -47,6 +50,16 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   const hasDelayBounds = Number.isFinite(leftDelay) && Number.isFinite(rightDelay);
   const plannedSpan = times[v.index] - times[leftIndex];
   if (right <= left || plannedSpan <= 0) continue;
+  const missingStops = visits.slice(leftIndex + 1, v.index).filter(point => point.stop);
+  if (hasDelayBounds && missingStops.length && missingStops.length <= MAX_MISSING_STOPS) {
+   const delayAt = seconds => {
+    const fraction = Math.min(1, Math.max(0, (base + seconds * 1000 - times[leftIndex]) / plannedSpan));
+    return Math.round(leftDelay + (rightDelay - leftDelay) * fraction) * 60;
+   };
+   for (const point of visits[leftIndex].stop ? [visits[leftIndex], ...missingStops] : missingStops) {
+    estimatedStops.set(point.index, {arrival: delayAt(point.arr), departure: delayAt(point.dep)});
+   }
+  }
   const missing = visits.slice(leftIndex + 1, v.index).filter(point =>
    !point.stop && !point.id.startsWith('X-') && Number.isFinite(times[point.index]));
   if (missing.length > MAX_MISSING_PASS_STATIONS) continue;
@@ -86,9 +99,11 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
     if (visits[i].stop) break;
    }
   }
+  const estimate = estimatedStops.get(v.index), arrived = Number.isFinite(seenAt);
   rows.push({id:v.id,arr,dep,
-   arrivalDelta:Number.isFinite(seenAt)?(seenAt-arr)/1000:null,
-   departureDelta});
+   arrivalDelta:arrived?(seenAt-arr)/1000:estimate?.arrival??null,
+   departureDelta:departureDelta??estimate?.departure??null,
+   ...(estimate&&!arrived?{interpolated:true}:{})});
  }
  // Unsupported stops remain visible in the published order.
  let cursor = 0;
