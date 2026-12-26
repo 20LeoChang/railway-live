@@ -40,6 +40,9 @@ export class Profile{
 }
 const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex'];
 const HOLD_LIMIT=5000, SHORT_OF_STOP=150; // metres
+const BLOCKED=180; // seconds of delay added since the last record
+// Stations seen in live records. Many small ones never report, so none can be expected there.
+export const reporting=new Set();
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
   this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
@@ -66,6 +69,13 @@ export class Ensemble{
    s.phase[i]=v.stop?4:1;s.cross[i]=start;s.lastCross[i]=v.x;s.crossIndex[i]=p.visits.indexOf(v)+1;s.violations[i]=0;
   }
   this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;
+  // A blocked train's reported delay may freeze while it is still standing. It may not be shown
+  // past the next station that reports until that station has reported it.
+  this.barrier=null;
+  if(Number.isFinite(obs?.reportedDelay)&&this.delay-obs.reportedDelay*60>=BLOCKED){
+   const ahead=p.visits.find(visit=>visit.x>v.x+.01&&(visit.stop||reporting.has(visit.id)));
+   if(ahead)this.barrier=Math.max(ahead.x-SHORT_OF_STOP,(v.x+ahead.x)/2);
+  }
  }
  step(dt=DT){
   const s=this.state,p=this.p,t=this.t,r=this.random;
@@ -141,7 +151,7 @@ export class Ensemble{
   if(!changed&&oldDelay===this.delay)return false;
   // The same record with a new delay: the speed it was passed at has not changed.
   // Trains do not reverse: when only the delay grows, the shown one waits for the model.
-  const next=this.p.stops.find(stop=>stop.index>obs.index),shown=!changed&&!obs.stop&&this.delay>oldDelay?this.result(now)?.x:null;
+  const next=this.p.stops.find(stop=>stop.index>obs.index),shown=!changed&&this.delay>oldDelay?this.result(now)?.x:null;
   let posteriorSpeed=!changed&&!obs.stop?this.anchorSpeed:null;
   if(changed&&!obs.stop){
    const v=this.events.get(obs.index),target=obs.time/1000-this.offset;
@@ -173,8 +183,10 @@ export class Ensemble{
   if(this.floor!==null){
    if(x<this.floor&&this.floor-x<=HOLD_LIMIT){x=this.floor;waiting=true;}else this.floor=null;
   }
-  const next=this.p.stops[s.next[i]],loc=this.p.locate(x);
-  const stopped=s.v[i]<=.01?this.p.stops.find(z=>Math.abs(z.x-s.x[i])<.01):null;if(stopped){loc.from=stopped.id;loc.to=null;}
+  const blocked=this.barrier!==null&&x>this.barrier;
+  if(blocked){x=this.barrier;waiting=true;}
+  const next=blocked?this.p.stops.find(stop=>stop.x>x):this.p.stops[s.next[i]],loc=this.p.locate(x);
+  const stopped=!blocked&&s.v[i]<=.01?this.p.stops.find(z=>Math.abs(z.x-s.x[i])<.01):null;if(stopped){loc.from=stopped.id;loc.to=null;}
   return {...loc,x,speed:waiting?0:s.v[i]*3.6,phase:['加速','巡航','惰行','煞車','停站','模型異常'][s.phase[i]],p10:s.x[quantile(s.x,w,.1)],p50:s.x[mid],p90:s.x[quantile(s.x,w,.9)],ess:ess(w),next:next?.id||null,eta:next?this.base+next.arr+this.delay:null,model:this.models.length===1?this.models[0]:'多車型系集',modeledAt:this.t,validParticles:w.filter(x=>x>0).length,finished:!next,late:s.stopError[i]};
  }
  percentileTimes(){return Object.fromEntries([...this.events].map(([id,a])=>{const b=Array.from(a).filter(Number.isFinite).sort((x,y)=>x-y);return [this.route.visits[id]?.id+'#'+id,Object.fromEntries(PERCENTILES.map(p=>['P'+p,b.length?b[Math.min(b.length-1,Math.ceil(p*b.length/100)-1)]:null]))];}));}
