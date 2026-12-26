@@ -20,7 +20,7 @@ export function lineStations(network, [, key, from, to]) {
  return ids.slice(from ? ids.indexOf(from) : 0, to ? ids.indexOf(to) + 1 : undefined).filter(id => !id.startsWith('X-'));
 }
 
-export function installStations(bridge, {esc, network, schedules, positions, name, openTRA}) {
+export function installStations(bridge, {esc, network, schedules, positions, name, openTRA, cancelled = () => new Set()}) {
  const root = document.createElement('main');
  root.id = 'traStationPage';
  root.hidden = true;
@@ -52,7 +52,7 @@ export function installStations(bridge, {esc, network, schedules, positions, nam
  function nextTrains(station) {
   if (station.system !== 'tra') return '';
   const now = Date.now() / 1000;
-  return [0, 1].map(direction => departures(schedules(), positions(), station.id, now, direction).find(item => !item.terminates))
+  return [0, 1].map(direction => departures(schedules(), positions(), station.id, now, direction).find(item => !item.terminates && !cancelled().has(item.key)))
    .filter(Boolean).map(item => '<i>' + hhmm(item.planned) + ' 往' + esc(name(item.schedule.stops.at(-1).id)) + '</i>').join('');
  }
  function recent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) ?? []; } catch { return []; } }

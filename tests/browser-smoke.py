@@ -30,7 +30,7 @@ class Handler(SimpleHTTPRequestHandler):
    train=frame['positions'][0]
    terminal={**train,'key':day+':4041','no':'4041','from':train['dest'],'to':None,'finished':True}
    intermediate={**terminal,'key':day+':4042','no':'4042','from':'1020','finished':False}
-   frame={**frame,'positions':[*frame['positions'],terminal,intermediate]}
+   frame={**frame,'cancelled':[day+':3777'],'positions':[*frame['positions'],terminal,intermediate]}
    data=('data: '+json.dumps(frame)+'\n\n').encode()
    self.send_response(200);self.send_header('Content-Type','text/event-stream');self.end_headers()
    try:self.wfile.write(data)
@@ -66,7 +66,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -82,8 +82,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26'):
-    assert page.locator('h1 small').inner_text()=='3.0beta26'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27'):
+    assert page.locator('h1 small').inner_text()=='3.0beta27'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -115,7 +115,7 @@ try:
     page.wait_for_selector('[data-nearby] [data-station]')
     assert page.locator('[data-nearby] [data-station]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta26':
+    if beta=='3.0beta27':
      assert not page.locator('#coreArea').is_visible()
      board_open=lambda:page.evaluate("!document.querySelector('#traPids').hidden")
      # A train that has not departed can be searched and opened, from the search page and from a board.
@@ -135,11 +135,11 @@ try:
      page.wait_for_function("() => { const text=document.querySelector('#v1DetailTimeline').innerText; return text.includes('模擬 P50') && !/推算中|推算失敗/.test(text); }",timeout=60000)
      page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
      # Today's finished runs keep their delays; one whose records are gone says so.
-     for no,expected in (('3888','+6'),('3777','沒有保留誤點紀錄')):
+     for no,expected in (('3888','+6'),('3777','可能停駛')):
       page.locator('[data-page="search"]').click();page.locator('#search').fill(no)
       page.locator('[data-tra-key$=":'+no+'"]').click()
       page.wait_for_function("text=>document.querySelector('#v1DetailPage').innerText.includes(text)",arg=expected,timeout=8000)
-      assert '已結束行程' in summary.inner_text()
+      assert ('已結束行程' if no=='3888' else '一直沒有即時資料') in summary.inner_text()
       page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
      page.locator('[data-page="map"]').click();assert not page.locator('#v1OpenDetail').is_visible()
      page.locator('[data-page="station"]').click();page.locator('#traStationSearch').fill('高雄')

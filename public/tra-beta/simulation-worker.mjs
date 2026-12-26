@@ -1,6 +1,8 @@
 import {Network} from './routing.mjs';
 import {Ensemble,DT,reporting} from './particle.mjs';
 import {runningRecord} from './running.mjs';
+import {isFed,seemsCancelled} from './cancelled.mjs';
+const cancelled=new Set();
 let net=null,schedules=new Map(),active=new Map(),feed=null,visible=true,cursor=0,pump=null,correction=0;
 const prepared=new WeakMap();
 function prepare(schedule){
@@ -15,9 +17,14 @@ function prepare(schedule){
 function reconcile(){
  if(!net||!feed)return;
  for(const r of feed.trains||[])for(const record of [...(r.history||[]),r.current])if(record&&!record.scheduled)reporting.add(record.id);
- const seen=new Set(),now=Date.now()/1000,live=new Map((feed.trains||[]).map(r=>[r.key,r]));
+ const seen=new Set(),now=Date.now()/1000,live=new Map((feed.trains||[]).map(r=>[r.key,r])),fed=isFed(feed,now);
+ for(const key of cancelled)if(!schedules.has(key))cancelled.delete(key);
  for(const [key,schedule] of schedules){
   const {revision,route}=prepare(schedule);let a=active.get(key);
+  // Once judged cancelled a train stays off the map until the live board shows it.
+  if(live.has(key)||a?.r.delayKnown||a&&!a.r.estimated)cancelled.delete(key);
+  else if(fed&&seemsCancelled(schedule,reporting,now))cancelled.add(key);
+  if(cancelled.has(key))continue;
   const r=runningRecord(schedule,route,live.get(key),now,a);
   if(!r)continue;
   if(!a||a.section!==r.current.section||a.type!==r.type||a.revision!==revision){
@@ -60,7 +67,7 @@ function publish(){
   const r=a.r;
   positions.push({...p,key,correction:a.correction,no:r.no,day:r.day,type:r.type,delay:r.delay,sourceAt:r.sourceAt,lastSeen:r.lastSeen,anchor:r.current.scheduled?null:r.current,estimated:r.estimated,delayKnown:r.delayKnown??true,origin:a.schedule.stops[0].id,dest:a.schedule.stops.at(-1).id,name:a.schedule.name,direction:a.schedule.direction});
  }
- postMessage({kind:'positions',positions,pending:pendingKeys.length,pendingKeys,invalid,active:active.size,scheduleRevision:feed.scheduleRevision,sourceAt:feed.sourceAt,fetchedAt:feed.fetchedAt,error:feed.error});
+ postMessage({kind:'positions',positions,cancelled:[...cancelled],pending:pendingKeys.length,pendingKeys,invalid,active:active.size,scheduleRevision:feed.scheduleRevision,sourceAt:feed.sourceAt,fetchedAt:feed.fetchedAt,error:feed.error});
 }
 setInterval(publish,1000);
 onmessage=e=>{

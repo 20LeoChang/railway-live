@@ -9,7 +9,7 @@ const hhmm = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB',
 // Upcoming trains at one station, including those that terminate there and take no passengers. The time shown is always the timetable's;
 // a running train supplies its delay and whether it has already called here.
 // `distance` gives the metres a train still has to run to its call here.
-export function departures(schedules, positions, stationId, now, direction = null, distance = () => 0) {
+export function departures(schedules, positions, stationId, now, direction = null, distance = () => 0, cancelled = new Set()) {
  const running = new Map(positions.map(train => [train.key, train])), rows = [];
  for (const schedule of schedules) {
   if (direction !== null && Number(schedule.direction) !== direction) continue;
@@ -19,7 +19,7 @@ export function departures(schedules, positions, stationId, now, direction = nul
    const base = dateStart(schedule.day) / 1000, known = train && train.delayKnown !== false;
    const terminates = i === stops.length - 1;
    const planned = base + (terminates ? stops[i].arr : stops[i].dep), due = planned + (train?.delay ?? 0) * 60;
-   let state = 'later', arrival = base + stops[i].arr + (train?.delay ?? 0) * 60;
+   let state = cancelled.has(key) ? 'cancelled' : 'later', arrival = base + stops[i].arr + (train?.delay ?? 0) * 60;
    if (train) {
     const next = nextCall(schedule, train);
     if (!train.to && train.from === stationId) state = 'stopped';
@@ -36,6 +36,7 @@ export function departures(schedules, positions, stationId, now, direction = nul
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
 }
 export function statusText({terminates, state, delay}) {
+ if (state === 'cancelled') return '可能停駛';
  if (terminates) return '不載客';
  if (state === 'stopped') return '停靠中';
  if (state === 'arriving') return '進站中';
@@ -81,7 +82,7 @@ const analog = () => '<svg class="tra-pids-analog" viewBox="-50 -50 100 100" ari
   return '<text x="' + (Math.sin(angle) * 39).toFixed(1) + '" y="' + (-Math.cos(angle) * 39).toFixed(1) + '">' + (i + 1) + '</text>';
  }).join('') + '<path class="hour" d="M0 6V-24"/><path class="minute" d="M0 8V-35"/><circle class="pin" r="2.5"/></svg>';
 
-export function installPids({schedules, positions, network, route, name, kind, open}) {
+export function installPids({schedules, positions, network, route, name, kind, open, cancelled = () => new Set()}) {
  const root = document.createElement('section');
  root.id = 'traPids';
  root.hidden = true;
@@ -155,7 +156,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   const local = label.name.startsWith('區間');
   const sameTrain = button.dataset.key === row.key;
   button.dataset.key = row.key;
-  const state = row.terminates ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
+  const state = row.state === 'cancelled' ? 'late' : row.terminates ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
   button.className = 'tra-pids-row ' + state + (local ? '' : ' express') + (/^(普悠瑪|復興)$/.test(label.name) ? ' dark' : '') + (label.name.length > 3 ? ' long' : '');
   button.style.setProperty('--kind', label.color);
   put(cells[0], hhmm(row.planned));
@@ -172,7 +173,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   stage.classList.toggle('turned', turned);
   stage.classList.toggle('wide', width > height);
   for (const {direction, body} of panels) {
-   const rows = departures(schedules(), positions(), station.id, now, direction, distance);
+   const rows = departures(schedules(), positions(), station.id, now, direction, distance, cancelled());
    const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * 2.3)));
    const shown = rows.slice(0, count);
    const previous = [...body.children].map(element => element.dataset.key);

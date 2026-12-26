@@ -7,6 +7,7 @@ import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
+import {isFed,seemsCancelled} from '../public/tra-beta/cancelled.mjs';
 import {nextCall,withLateness} from '../public/tra-beta/lateness.mjs';
 import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
@@ -149,6 +150,17 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(withLateness(run,held,now+60).delay,84);
  assert.equal(withLateness(run,{...train,delayKnown:false},now).delay,15);
  assert.equal(withLateness(undefined,train,now).delay,15);
+ // Train 3782 on 2026-12-26: cancelled, but in the timetable and never on the live board.
+ {
+  const id=name=>Object.values(data.stations).find(x=>x.name===name).id,sec=t=>{const [h,m]=t.split(':');return h*3600+m*60;};
+  const gone={day,no:'3782',direction:0,name:'區間',stops:[['沙崙','22:28'],['長榮大學','22:32'],['中洲','22:37'],['仁德','22:41'],['保安','22:43'],['臺南','22:51'],['嘉義','23:56']].map(([n,t])=>({id:id(n),arr:sec(t),dep:sec(t)}))};
+  const seen=new Set(['中洲','保安','臺南','嘉義'].map(id)),at=t=>base/1000+sec(t);
+  assert.equal(seemsCancelled(gone,seen,at('22:52')),false);assert.equal(seemsCancelled(gone,seen,at('22:54')),true);
+  // A line whose stations never report says nothing either way.
+  assert.equal(seemsCancelled(gone,new Set(),at('23:30')),false);
+  assert.equal(isFed({fetchedAt:base,sourceAt:base},base/1000+100),true);assert.equal(isFed({fetchedAt:base,sourceAt:base},base/1000+200),false);
+  assert.equal(statusText(departures([gone],[],id('嘉義'),at('23:30'),0,()=>0,new Set([day+':3782']))[0]),'可能停駛');
+ }
  // Round the island, back at the origin: calls already made are gone from the board.
  const loop={day,no:'1',direction:1,name:'環島',stops:[stop('1000',22920,22920),stop('1080',24600,24780),stop('7000',60000,60300),stop('1000',72000,72000)]};
  const home={key:day+':1',from:'7000',to:'7010',next:'1000',delay:9,eta:base/1000+72000+540,speed:60};
