@@ -7,6 +7,7 @@ import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
+import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
@@ -131,6 +132,24 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
 }
 {
  const id=name=>Object.values(data.stations).find(s=>s.name===name).id;
+ {
+  const names=['福隆','瑞芳','八堵'],r=net.route({day,no:'221',stops:names.map((n,i)=>({id:id(n),arr:i*3600,dep:i*3600+60}))});
+  const at=n=>r.visits.find(v=>v.id===id(n)).x,say=t=>{const g=trainLeg(r,t),n=i=>data.stations[i].name;return [n(g.from),g.to&&n(g.to),placeText(g,n)].join(' ');};
+  assert.equal(say({x:at('猴硐')-600,from:id('三貂嶺'),to:id('猴硐')}),'福隆 瑞芳 三貂嶺 → 猴硐');
+  assert.equal(say({x:at('猴硐')+400,from:id('猴硐'),to:id('瑞芳')}),'福隆 瑞芳 猴硐 → 瑞芳');
+  assert.equal(say({x:(at('福隆')+at('貢寮'))/2,from:id('福隆'),to:id('貢寮')}),'福隆 瑞芳 福隆 → 貢寮');
+  assert.equal(say({x:at('瑞芳')-20,from:id('瑞芳'),to:null}),'瑞芳 八堵 停靠 瑞芳');
+  assert.equal(say({x:at('猴硐'),from:id('猴硐'),to:null}),'福隆 瑞芳 停在 猴硐');
+  assert.equal(say({x:at('八堵'),from:id('八堵'),to:null}),'八堵  停靠 八堵');
+  const g=trainLeg(r,{x:at('猴硐'),from:id('三貂嶺'),to:id('猴硐')});assert(g.progress>.5&&g.progress<1);
+  // Among stops only, and among every station, the dot sits at the same real place.
+  const stopsOnly=names.map(id),every=r.visits.map(v=>v.id).filter(i=>!i.startsWith('X-')),half=(at('三貂嶺')+at('猴硐'))/2;
+  assert.equal(rowProgress(r,stopsOnly,at('猴硐')),g.progress);
+  assert.equal(rowProgress(r,stopsOnly,at('瑞芳')),1);
+  assert.equal(rowProgress(r,every,at('猴硐')),every.indexOf(id('猴硐')));
+  assert(Math.abs(rowProgress(r,every,half)-every.indexOf(id('三貂嶺'))-.5)<1e-9);
+  assert.equal(rowProgress(r,stopsOnly,at('八堵')+5),2);
+ }
  const via=(tripLine,names)=>{
   const stops=names.map((name,i)=>({id:id(name),arr:i*14400,dep:i*14400+60})),route=net.route({day,no:'1',tripLine,stops});
   return names.map((name,i)=>name+viaLine(data.lines,route,stops[i])).join(' ');

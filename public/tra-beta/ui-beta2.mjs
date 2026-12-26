@@ -4,6 +4,7 @@ import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
 import {installPids} from './pids.mjs';
+import {placeText,rowProgress,trainLeg} from './leg.mjs';
 import {installStations} from './stations.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,18 +139,19 @@ export async function install(bridge){
    openedKey=showDetail?key:null;
    const edit=editFor(t), title=identity(t,edit);
    let plan=[],passPlan=null;
+   if(schedule&&!routeCache.has(key))routeCache.set(key,graph.route(schedule));
+   const leg=schedule&&!t.idle?trainLeg(routeCache.get(key),t):null;
    if(showDetail&&schedule){
     if(!t.early)loadHistory(key);
-    if(!routeCache.has(key))routeCache.set(key,graph.route(schedule));
     const history=[...(histories.get(key)?.rows??[]),t.anchor].filter(Boolean);
     if(passing)passPlan=planFor(t,schedule,routeCache.get(key));
     plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times);
    }
    const ids=plan.map(stop=>stop.id);
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
-   const progress=t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
+   const progress=leg?rowProgress(routeCache.get(key),ids,leg.x):t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
    const marker=markers.get(key)?.getLatLng();
-   return {title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
+   return {leg:leg&&{from:name(leg.from),to:leg.to&&name(leg.to),progress:leg.progress,place:placeText(leg,name)},title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
     equipment:edit?[edit.model||t.model,
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,

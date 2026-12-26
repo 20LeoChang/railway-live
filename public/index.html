@@ -196211,12 +196211,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17'].includes(requestedVersion)?'3.0beta18':requestedVersion;
-if(['3.0beta1','3.0beta18'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18'].includes(requestedVersion)?'3.0beta19':requestedVersion;
+if(['3.0beta1','3.0beta19'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta18'){
+ if(traVersion==='3.0beta19'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196246,8 +196246,14 @@ if(['3.0beta1','3.0beta18'].includes(traVersion)){
    const t=getTRA(),el=$('detail');
    el.classList.toggle('hidden',!t||t.idle||v1Page!=='map');
    if(!t||t.idle||v1Page!=='map')return;
-   const html=sharedMini223(t);
-   if(el.innerHTML!==html)el.innerHTML=html;
+   if(!t.leg){const html=sharedMini223(t);if(el.innerHTML!==html)el.innerHTML=html;return;}
+   const html='<div class="v1Mini tra-mini" style="--leg:'+t.color+'"><div class="tra-mini-head"><b style="color:'+t.color+'">'+esc(t.title)+' 往'+esc(t.dest)+'</b><b class="tra-mini-delay" style="color:'+v1Color(t.delay)+'">'+esc(t.label)+'</b></div>'+
+    '<div class="tra-leg"><span>'+esc(t.leg.from)+'</span><i aria-hidden="true"><b></b></i><span>'+esc(t.leg.to||'終點')+'</span></div>'+
+    '<div class="tra-mini-foot"><span><b>'+esc(t.leg.place)+'</b><small></small></span><button id="v1OpenDetail">列車詳情 ›</button></div></div>';
+   // Only the dot and the speed move each second, so the card itself is left alone.
+   if(el._html!==html||!el.querySelector('.tra-mini')){el.innerHTML=html;el._html=html;}
+   el.querySelector('.tra-leg i').style.setProperty('--at',(t.leg.progress*100).toFixed(1)+'%');
+   el.querySelector('.tra-mini-foot small').textContent=t.speed.toFixed(0)+' km/h';
   };
   v1RenderDetail=()=>{
    if(!traDetail)return metroDetail();
@@ -196310,6 +196316,6 @@ if(['3.0beta1','3.0beta18'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta18'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta19'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>
