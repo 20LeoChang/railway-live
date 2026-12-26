@@ -122,10 +122,11 @@ export async function install(bridge){
   const now=Date.now();
   const cache=histories.get(key);
   if(cache&&now-cache.at<30000)return;
-  const entry={at:now,rows:cache?.rows??[]};
+  const entry={at:now,rows:cache?.rows??[],delays:cache?.delays??[]};
   histories.set(key,entry);
   get('/api/tra-history?key='+encodeURIComponent(key)).then(result=>{
    entry.rows=Array.isArray(result.history)?result.history:[];
+   entry.delays=Array.isArray(result.delays)?result.delays:[];
    bridge.refreshTRA();
   }).catch(()=>{});
  }
@@ -145,7 +146,7 @@ export async function install(bridge){
     if(!t.early)loadHistory(key);
     const history=[...(histories.get(key)?.rows??[]),t.anchor].filter(Boolean);
     if(passing)passPlan=planFor(t,schedule,routeCache.get(key));
-    plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times);
+    plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times,{delays:histories.get(key)?.delays,x:leg?.x??(t.idle&&!t.early?Infinity:undefined)});
    }
    const ids=plan.map(stop=>stop.id);
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);

@@ -11,6 +11,11 @@ function keepRecord(record,schedule,now){
  if(record.current?.stop&&record.current.id===terminal.id)return false;
  return now<timeAt(schedule,terminal.arr)+record.delay*60000+FINISH_GRACE;
 }
+// When each reported delay came into force, as [ms, minutes]. Stations that never report
+// take the delay the train had as it passed them.
+function delayLog(log=[],now,delay){
+ return log.at(-1)?.[1]===delay?log:[...log,[now,delay]].slice(-150);
+}
 export function ingest(old,raw,schedules,now){
  const rows=raw.TrainLiveBoards;if(!Array.isArray(rows))throw Error('Invalid TrainLiveBoard schema');
  const src=timestamp(raw.SrcUpdateTime||raw.UpdateTime);
@@ -35,7 +40,7 @@ export function ingest(old,raw,schedules,now){
    // Not departed yet: keep the reported delay so the train waits at its origin.
    const planned=timeAt(s,s.stops[0].dep);
    if(now>=planned-BOARDING_WINDOW&&now<=last&&t>=planned-3600000){
-    trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,current:null,history:[],hidden:false,reason:'waiting',lastSeen:now,sourceAt:src};
+    trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,delays:delayLog(prev?.delays,now,delay),current:null,history:[],hidden:false,reason:'waiting',lastSeen:now,sourceAt:src};
    }
    continue;
   }
@@ -63,7 +68,7 @@ export function ingest(old,raw,schedules,now){
   }
   // Preserve original station-change time; repeated records and route rollbacks never re-anchor.
   // Same-station delay corrections remain independent of event timestamp.
-  trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,current,history,hidden,reason,lastSeen:now,sourceAt:src};
+  trains[key]={key,no,day:s.day,type:row.TrainTypeID||s.type,delay,delays:delayLog(prev?.delays,now,delay),current,history,hidden,reason,lastSeen:now,sourceAt:src};
  }
  for(const [k,v] of Object.entries(previous)){
   if(!trains[k]&&keepRecord(v,byNo.get(v.no)?.find(s=>s.day===v.day),now))trains[k]=v;

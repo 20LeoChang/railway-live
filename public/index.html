@@ -196261,7 +196261,7 @@ if(['3.0beta1','3.0beta21'].includes(traVersion)){
    if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
    $('v1Track').classList.toggle('hidden',Boolean(t.idle));
    const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><div class="tra-dest"><b>往 '+esc(t.dest)+'</b><small>'+esc(t.model)+'</small></div></div><p>'+(t.idle?'<strong>'+esc(t.label)+'</strong> · '+esc(t.position):'預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong>')+'</p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
-   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；沒有回報的小站依前後站誤點推估，尚無紀錄的欄位留白。'+(passing?' 通過時間為準點行駛的模擬 P50，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。'+(t.passState==='pending'?'P50 推算中，未完成的車站暫以距離估計。':t.passState==='failed'?'P50 推算失敗，暫以距離估計。':''):''),false,{color:t.color,stationName:t.stationName});
+   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；沒有回報的小站採經過當時的臺鐵誤點，或依前後站推估，尚無紀錄的欄位留白。'+(passing?' 通過時間為準點行駛的模擬 P50，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。'+(t.passState==='pending'?'P50 推算中，未完成的車站暫以距離估計。':t.passState==='failed'?'P50 推算失敗，暫以距離估計。':''):''),false,{color:t.color,stationName:t.stationName});
    sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
   };
   $('detail').onclick=e=>{if(e.target.closest('#v1OpenDetail'))traSelection?openTRA():v1Open(regionalSelection22||selected);};
