@@ -196211,12 +196211,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19'].includes(requestedVersion)?'3.0beta20':requestedVersion;
-if(['3.0beta1','3.0beta20'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20'].includes(requestedVersion)?'3.0beta21':requestedVersion;
+if(['3.0beta1','3.0beta21'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta20'){
+ if(traVersion==='3.0beta21'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196261,7 +196261,7 @@ if(['3.0beta1','3.0beta20'].includes(traVersion)){
    if(!t){$('v1DetailContent').textContent='此列車已結束行程或位置暫時無法取得';return;}
    $('v1Track').classList.toggle('hidden',Boolean(t.idle));
    const html='<div class="detail"><div class="row spread"><h2 style="color:'+t.color+'">'+esc(t.title)+'</h2><div class="tra-dest"><b>往 '+esc(t.dest)+'</b><small>'+esc(t.model)+'</small></div></div><p>'+(t.idle?'<strong>'+esc(t.label)+'</strong> · '+esc(t.position):'預估速度 <strong>'+t.speed.toFixed(1)+' km/h</strong>')+'</p>'+(t.equipment?'<p class="v1Muted">'+esc(t.equipment)+'</p>':'')+'</div>';
-   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；尚無紀錄的欄位留白。'+(passing?' 通過時間為準點行駛的模擬 P50，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。'+(t.passState==='pending'?'P50 推算中，未完成的車站暫以距離估計。':t.passState==='failed'?'P50 推算失敗，暫以距離估計。':''):''),false,{color:t.color,stationName:t.stationName});
+   const timeline=sharedTimeline223('TRA',t.ids,t.plan,t.progress,new Map(),'到站偏差依 CTC 紀錄推估，發車偏差採臺鐵回報；沒有回報的小站採經過當時的臺鐵誤點，或依前後站推估，尚無紀錄的欄位留白。'+(passing?' 通過時間為準點行駛的模擬 P50，準誤點採臺鐵回報，兩筆紀錄間最多內插 5 個通過站。'+(t.passState==='pending'?'P50 推算中，未完成的車站暫以距離估計。':t.passState==='failed'?'P50 推算失敗，暫以距離估計。':''):''),false,{color:t.color,stationName:t.stationName});
    sharedDetail223(html,timeline,t.ids,t.progress,t.delay,t.label);
   };
   $('detail').onclick=e=>{if(e.target.closest('#v1OpenDetail'))traSelection?openTRA():v1Open(regionalSelection22||selected);};
@@ -196316,6 +196316,6 @@ if(['3.0beta1','3.0beta20'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta20'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta21'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>

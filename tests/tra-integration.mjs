@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
-import {timetableRows} from '../public/tra-beta/timetable.mjs';
+import {delayWhenPassing,timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
 import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
@@ -34,7 +34,7 @@ const early=now-600000;
 assert.equal(Object.keys(ingest(null,raw('1000',early),[s],early).trains).length,0);
 let f=ingest(null,raw('1000',ts),[s],ts);
 const k=day+':129',orig=f.trains[k].current.time;
-f=ingest(f,raw('1000',ts+60000,2),[s],ts+60000);assert.equal(f.trains[k].current.time,orig);assert.equal(f.trains[k].delay,2);assert.equal(f.trains[k].history[0].reportedDelay,0);
+f=ingest(f,raw('1000',ts+60000,2),[s],ts+60000);assert.deepEqual(f.trains[k].delays.at(-1),[ts+60000,2]);assert.equal(ingest(f,raw('1000',ts+60000,2),[s],ts+90000).trains[k].delays.length,f.trains[k].delays.length);assert.equal(f.trains[k].current.time,orig);assert.equal(f.trains[k].delay,2);assert.equal(f.trains[k].history[0].reportedDelay,0);
 const gap=ingest(f,{...raw('1000',ts+90000),TrainLiveBoards:[]},[s],ts+90000);
 assert.equal(gap.trains[k].current.time,orig);
 assert.equal(ingest(f,raw('1010',ts-1000),[s],ts+90000),f);
@@ -265,6 +265,26 @@ const missingRawBound=timetableRows(interpolationSchedule,{visits:interpolationV
  report(1,0,1),report(7,120),
 ],true,base+(interpolationStart+20*60)*1000);
 assert(missingRawBound.slice(2,7).every(row=>row.delta===null));
+{
+ // A local train through stations that never report (Badu to Shulin on 2026-12-26).
+ const id=name=>Object.values(data.stations).find(x=>x.name===name).id,sec=t=>{const [h,m]=t.split(':');return h*3600+m*60;};
+ const stops=[['七堵','16:27','16:32'],['百福','16:35','16:36'],['五堵','16:39','16:40'],['汐止','16:42','16:43'],['汐科','16:45','16:45'],['南港','16:50','16:50'],['松山','16:54','16:55']].map(([n,a,d])=>({id:id(n),arr:sec(a),dep:sec(d)}));
+ const local={day,no:'4038',type:'1131',name:'區間',direction:1,stops},r=net.route(local);
+ const seen=(name,time,reportedDelay)=>{const v=r.visits.find(v=>v.id===id(name));return {id:v.id,index:v.index,time:base+sec(time)*1000,reportedDelay};};
+ const rows=timetableRows(local,r,[seen('七堵','16:27',0),seen('汐止','16:45',3),seen('南港','16:51',1)],false,base+sec('16:52')*1000);
+ const minutes=rows.map(x=>[x.arrivalDelta,x.departureDelta].map(d=>d===null?null:d/60));
+ assert.deepEqual(minutes,[[0,1],[2,2],[2,3],[3,3],[2,2],[1,null],[null,null]]);
+ assert.deepEqual(rows.map(x=>Boolean(x.interpolated)),[false,true,true,false,true,false,false]);
+ // The delay in force at the time is used instead, and at once: +2 from 16:36, +4 from 16:44.
+ const log=[[base+sec('16:20')*1000,0],[base+sec('16:36')*1000,2],[base+sec('16:44')*1000,4]],xOf=name=>r.visits.find(v=>v.id===id(name)).x;
+ const during=timetableRows(local,r,[seen('七堵','16:27',0)],false,base+sec('16:43')*1000,new Map(),{delays:log.slice(0,2),x:xOf('五堵')+500});
+ assert.deepEqual(during.map(x=>[x.arrivalDelta,x.departureDelta].map(d=>d===null?null:d/60)),[[0,0],[0,2],[2,2],[null,null],[null,null],[null,null],[null,null]]);
+ const later=timetableRows(local,r,[seen('七堵','16:27',0),seen('汐止','16:46',4)],false,base+sec('16:48')*1000,new Map(),{delays:log,x:xOf('汐止')+500});
+ assert.deepEqual(later.slice(1,3).map(x=>[x.arrivalDelta/60,x.departureDelta/60]),[[0,2],[2,2]]);
+ assert.equal(delayWhenPassing([[base+sec('17:00')*1000,3]],base+sec('16:35')*1000,base+sec('17:10')*1000),null);
+ // Without a delay on both sides there is nothing to estimate from.
+ assert.equal(timetableRows(local,r,[seen('七堵','16:27',null),seen('汐止','16:45',3)],false,base+sec('16:52')*1000)[1].arrivalDelta,null);
+}
 const sim=(duration)=>{const schedule={day,no:'113',type:'1102',stops:[{id:'1000',arr:0,dep:0},{id:'1020',arr:duration,dep:duration+60}]};const route=net.route(schedule),e=new Ensemble(route,0,{id:'1000',index:0,time:base,stop:true},0,'1102',base/1000);e.advance(base/1000+duration+240);return e;};
 for(const duration of [300,600,1200]){
  const e=sim(duration),p=e.result();assert(p&&p.validParticles===256);assert(e.state.v.every(v=>Math.abs(v)<1e-7));assert(e.state.x.every(x=>Math.abs(x-e.p.end)<.01));assert(e.state.violations.every(x=>x===0));
@@ -304,6 +324,8 @@ try{
   await cache.ctx.storage.put('meta',{...meta,fetchedAt:meta.fetchedAt+180000});
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains[0].lastSeen,meta.fetchedAt);
   assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+k))).json()).history.length,1);
+  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-history?key='+k))).json()).delays.length,1);
+  assert.equal((await (await cache.fetch(new Request('https://internal/api/tra-snapshot'))).json()).trains[0].delays,undefined);
   await cache.ctx.storage.put('meta',meta);
  }
  const origin='https://railway.example';

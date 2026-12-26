@@ -2,8 +2,20 @@ import {dateStart} from './routing.mjs';
 import {passOffset} from './vehicles.mjs';
 
 const MAX_MISSING_PASS_STATIONS = 5;
+const MAX_MISSING_STOPS = 5;
 
-export function timetableRows(schedule, route, history, showPassing, now = Date.now(), planned = new Map()) {
+// The delay in force when a train due at `planned` (ms) went by, in minutes. `delays` lists
+// [ms, minutes] changes. Null before the log begins or while the train is not yet due.
+export function delayWhenPassing(delays, planned, now) {
+ for (let i = 0; i < delays.length; i++) {
+  const [from, delay] = delays[i], until = delays[i + 1]?.[0] ?? now, at = planned + delay * 60000;
+  if (i === 0 && at < from) return null;
+  if (at < until || i === delays.length - 1 && at <= now) return delay;
+ }
+ return null;
+}
+
+export function timetableRows(schedule, route, history, showPassing, now = Date.now(), planned = new Map(), {delays = [], x = -Infinity} = {}) {
  const base = dateStart(schedule.day), offset = passOffset(schedule) * 1000;
  const visits = route.visits;
  const times = visits.map(v => v.stop ? base + v.arr * 1000 : null);
@@ -35,6 +47,8 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   }
  }
  const interpolated = new Map();
+ // Many small stations never report, so stops between two records take a delay in between.
+ const estimatedStops = new Map();
  let previousIndex = null;
  for (const v of visits) {
   const right = seen.get(v.index);
@@ -47,6 +61,16 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
   const hasDelayBounds = Number.isFinite(leftDelay) && Number.isFinite(rightDelay);
   const plannedSpan = times[v.index] - times[leftIndex];
   if (right <= left || plannedSpan <= 0) continue;
+  const missingStops = visits.slice(leftIndex + 1, v.index).filter(point => point.stop);
+  if (hasDelayBounds && missingStops.length && missingStops.length <= MAX_MISSING_STOPS) {
+   const delayAt = seconds => {
+    const fraction = Math.min(1, Math.max(0, (base + seconds * 1000 - times[leftIndex]) / plannedSpan));
+    return Math.round(leftDelay + (rightDelay - leftDelay) * fraction) * 60;
+   };
+   for (const point of visits[leftIndex].stop ? [visits[leftIndex], ...missingStops] : missingStops) {
+    estimatedStops.set(point.index, {arrival: delayAt(point.arr), departure: delayAt(point.dep)});
+   }
+  }
   const missing = visits.slice(leftIndex + 1, v.index).filter(point =>
    !point.stop && !point.id.startsWith('X-') && Number.isFinite(times[point.index]));
   if (missing.length > MAX_MISSING_PASS_STATIONS) continue;
@@ -59,7 +83,7 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
    }
   }
  }
- const rows = [];
+ const rows = [], seconds = minutes => minutes === null ? null : minutes * 60;
  for (const v of visits) {
   const seenAt = seen.get(v.index);
   if (!v.stop) {
@@ -86,9 +110,15 @@ export function timetableRows(schedule, route, history, showPassing, now = Date.
     if (visits[i].stop) break;
    }
   }
+  const arrived = Number.isFinite(seenAt), estimate = {...estimatedStops.get(v.index)};
+  // The delay reported at the time comes before one interpolated between stations.
+  // `x` is the shown position: a station still ahead of it stays empty.
+  if (!arrived && v.x <= x + 1) estimate.arrival = seconds(delayWhenPassing(delays, arr, now)) ?? estimate.arrival;
+  if (v.x < x - 1) estimate.departure = seconds(delayWhenPassing(delays, dep, now)) ?? estimate.departure;
   rows.push({id:v.id,arr,dep,
-   arrivalDelta:Number.isFinite(seenAt)?(seenAt-arr)/1000:null,
-   departureDelta});
+   arrivalDelta:arrived?(seenAt-arr)/1000:estimate.arrival??null,
+   departureDelta:departureDelta??estimate.departure??null,
+   ...(!arrived&&estimate.arrival!==undefined?{interpolated:true}:{})});
  }
  // Unsupported stops remain visible in the published order.
  let cursor = 0;
