@@ -2,7 +2,8 @@ import {installAdmin} from './admin.mjs';
 import {timetableRows} from './timetable.mjs';
 import {Network} from './routing.mjs';
 import {installLocation} from './location.mjs';
-import {modelLabel} from './vehicles.mjs';
+import {modelLabel,modelsFor} from './vehicles.mjs';
+import {installPids} from './pids.mjs';
 const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clock=t=>Number.isFinite(t)?new Date(t*1000).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit',timeZone:'Asia/Taipei'}):'—';
@@ -14,7 +15,7 @@ function identity(t,override){
   [/PP|自強/,'自強','#FF6F00'],
  ];
  const [, name, color]=kinds.find(([pattern])=>pattern.test(override?.serviceName||((override?.model||t.model)+' '+t.name)))??[null,'區間','#4BE13A'];
- return {name:t.no+'次'+(override?.serviceName||name),color};
+ return {name:t.no+'次'+(override?.serviceName||name),kind:override?.serviceName||name,color};
 }
 function carSummary(edit){
  return edit?.carGroups?.length
@@ -60,6 +61,11 @@ export async function install(bridge){
  bridge.more?.append(diagnostics);
  installAdmin(bridge.more,timetable);
  const location=installLocation(bridge);
+ const pids=installPids({
+  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,name:id=>name(id),
+  kind:({schedule,train})=>{const {kind,color}=identity(train??{...schedule,model:modelsFor(schedule)[0]},schedule.override);return {name:kind,color};},
+  open:key=>select(key,true),
+ });
  diagnostics.querySelector('button').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(positions,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='tra-positions.json';link.click();
@@ -100,14 +106,14 @@ export async function install(bridge){
     return at>=now?[{train,at}]:[];
    });
   }).sort((a,b)=>a.at-b.at);
-  board.innerHTML='<h3>'+esc(selectedStation.name)+'</h3>'+[0,1].map(direction=>
+  board.innerHTML='<div class="row spread"><h3>'+esc(selectedStation.name)+'</h3><button type="button" class="tra-pids-launch">PIDS 看板</button></div>'+[0,1].map(direction=>
    '<h4>'+(direction===0?'順行':'逆行')+'</h4>'+
    (arrivals.filter(r=>Number(r.train.direction)===direction).map(({train,at,stopped})=>
     '<button class="tra-row" data-board-key="'+esc(train.key)+'">'+esc(identity(train,editFor(train)).name)+' · 往 '+esc(name(train.dest))+' · '+(stopped?'停靠中':clock(at))+'</button>'
    ).join('')||'<p>目前沒有可顯示的列車</p>')
   ).join('');
  }
- byId('traBoard').onclick=e=>{const b=e.target.closest('[data-board-key]');if(b)select(b.dataset.boardKey,true);};
+ byId('traBoard').onclick=e=>{if(e.target.closest('.tra-pids-launch')){pids.show(selectedStation);return;}const b=e.target.closest('[data-board-key]');if(b)select(b.dataset.boardKey,true);};
  byId('traStationSearch').oninput=renderStations;
  byId('traGps').onclick=()=>{
   const state=byId('traGpsStatus');

@@ -50,3 +50,53 @@
 .railway-beta2 #traLocate.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
 .railway-beta2 .tra-dest{text-align:right}
 .railway-beta2 .tra-dest small{display:block;margin-top:4px;color:var(--muted)}
+body.tra-pids-open{overflow:hidden}
+.railway-beta2 #traBoard .tra-pids-launch{background:#101b33;color:#e9fbff;border-color:#101b33}
+#traPids{position:fixed;inset:0;z-index:5000;overflow:hidden;background:#0c0d10;color:#f5fbff}
+#traPids[hidden]{display:none}
+.tra-pids-stage{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tra-pids-stage.turned{inset:auto;top:0;left:100%;width:100vh;width:100dvh;height:100vw;transform:rotate(90deg);transform-origin:0 0;padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)}
+#traPids header{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:14px}
+#traPids header b{flex:1}
+#traPids header button{min-height:36px;padding:4px 12px;border:1px solid #566070;border-radius:9px;background:transparent;color:inherit}
+.tra-pids-screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;margin:0 6px 6px;font-weight:700}
+.tra-pids-panel{flex:1;min-width:0;min-height:0;container-type:inline-size}
+.tra-pids-panel>div{height:100%;display:flex;flex-direction:column;font-size:clamp(9px,4.02cqw,40px)}
+.tra-pids-panel h2{margin:0;padding:.1em .5em;font-size:1.1em;line-height:1.5;border-bottom:.22em solid #2b62d9}
+.tra-pids-panel.down h2{border-color:#2fae4e}
+.wide .tra-pids-panel.down h2{text-align:right}
+.tra-pids-panel h2 small{margin-left:.5em;font-size:.88em}
+#traPids .tra-pids-row{position:relative;display:grid;grid-template-columns:2.95em 3.1em 2.6em 3.2em 1.5em 2em 3.8em minmax(0,1fr);column-gap:.25em;align-items:center;box-sizing:border-box;width:100%;height:2.3em;margin:0;padding:0 .3em;border:0;border-radius:0;background:#1d1e22;color:#f5fbff;font:inherit;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;opacity:1}
+#traPids .tra-pids-row:nth-child(even){background:#303238}
+.tra-pids-row>span{position:relative;overflow:hidden}
+.tra-pids-row>span:nth-child(n+3):nth-child(-n+7){text-align:center}
+#traPids .tra-pids-head{height:1.7em;background:transparent;font-size:1em;color:#e6edf2}
+.tra-pids-head>span{font-size:.78em}
+.tra-pids-rows{flex:1;min-height:0;overflow:hidden}
+.tra-pids-row.express::before{content:"";position:absolute;left:6.7em;width:6.4em;top:.3em;bottom:.3em;border-radius:.4em;background:var(--kind)}
+.tra-pids-row.express>span:nth-child(3),.tra-pids-row.express>span:nth-child(4){color:#160b04}
+button.tra-pids-row>span:nth-child(6){justify-self:center;min-width:1.9em;height:1.55em;line-height:1.55em;border-radius:.35em;background:#e9f8ff;color:#14202a}
+button.tra-pids-row>span:nth-child(6):empty{background:#4a4f58}
+.tra-pids-row.late>span:nth-child(7){color:#ffd84a}
+.tra-pids-row.arriving>span:nth-child(7),.tra-pids-row.stopped>span:nth-child(7){color:#7dff8e}
+.tra-pids-row.arriving>span:nth-child(7){animation:tra-pids-blink 1.4s steps(1) infinite}
+.tra-pids-row .stops i{display:inline-block;padding-left:4em;font-style:normal;font-size:.86em;animation:tra-pids-scroll 12s linear infinite}
+.tra-pids-empty{margin:0;padding:1.5em 1em;text-align:center;font-weight:500}
+.tra-pids-clock{display:flex;align-items:center;justify-content:center;gap:18px;color:#f5fbff}
+.tra-pids-clock p{margin:0 0 6px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.tra-pids-analog{width:84px;height:84px}
+.tra-pids-analog circle{fill:#dff3fb}.tra-pids-analog .pin{fill:#111}
+.tra-pids-analog text{fill:#111;font-size:11px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.tra-pids-analog path{stroke:#111;stroke-width:3;stroke-linecap:round}.tra-pids-analog .hour{stroke-width:4.5}
+.tra-pids-clock time{display:flex;align-items:center;justify-content:center}
+.tra-pids-clock time svg{height:34px;fill:currentColor}
+.tra-pids-clock time i{padding:0 3px;font-style:normal;font-size:26px}
+.wide .tra-pids-screen{flex-direction:row}
+.wide .tra-pids-clock{flex:0 0 11%;min-width:92px;flex-direction:column;gap:10px}
+.wide .tra-pids-analog{width:88%;height:auto}
+.wide .tra-pids-clock p{font-size:clamp(11px,1.5vmax,22px)}
+.wide .tra-pids-clock time svg{height:clamp(24px,3.4vmax,64px)}
+.wide .tra-pids-clock time i{font-size:clamp(18px,2.6vmax,48px)}
+@keyframes tra-pids-scroll{to{transform:translateX(-100%)}}
+@keyframes tra-pids-blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.tra-pids-row .stops i{animation:none;padding-left:0}.tra-pids-row.arriving>span:nth-child(7){animation:none}}

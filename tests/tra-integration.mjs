@@ -6,6 +6,7 @@ import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
 import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
+import {departures,statusText} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import worker from '../src/worker.mjs';
@@ -106,6 +107,23 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  for(const pair of [['1210','1208'],['1210','1194'],['3430','3436'],['4270','4272']])assert(net.path(...pair));
  // Main-line trains never detour over a branch.
  for(const pair of [['1000','4400'],['1000','7000']])assert(net.path(...pair).every(leg=>!['neiwan','liujia','jiji','shalun','pingxi','shenao'].includes(leg.e.line)));
+}
+{
+ const at=base/1000+s.stops[1].dep,station=s.stops[1].id,list=(positions,now,direction)=>departures([s],positions,station,now,direction);
+ const train={key:day+':129',delay:4,from:'1010',to:'1020',next:'1020',eta:at+200};
+ // No live data: listed at its timetable time until it leaves.
+ assert.equal(list([],at-600)[0].planned,at);assert.equal(statusText(list([],at-600)[0]),'表定');assert.equal(list([],at+31).length,0);
+ // Live: a late train stays listed, then arrives, stops and disappears.
+ assert.equal(statusText(list([train],at+100)[0]),'晚4分');
+ assert.equal(statusText(list([train],at+150)[0]),'進站中');
+ assert.equal(statusText(list([{...train,from:station,to:null,next:'1080'}],at+230)[0]),'停靠中');
+ assert.equal(list([{...train,from:station,to:'1080',next:'1080'}],at+260).length,0);
+ assert.equal(statusText(list([{...train,delay:0,delayKnown:false}],at-600)[0]),'依表定');
+ // Order follows timetable plus delay: 129 due +4 min comes after an on-time train due +2 min.
+ const other={...s,no:'131',stops:s.stops.map(stop=>({...stop,arr:stop.arr+120,dep:stop.dep+120}))};
+ assert.deepEqual(departures([s,other],[train],station,at-600).map(row=>row.schedule.no),['131','129']);
+ // Terminating trains are not departures.
+ assert.equal(departures([s],[],s.stops.at(-1).id,at-600).length,0);
 }
 const overnight=normalizeTimetable([{TrainInfo:{TrainNo:'5'},StopTimes:[{StationID:'1000',DepartureTime:'23:55'},{StationID:'1020',ArrivalTime:'00:05'}]}],day)['5'];assert.equal(overnight.stops[1].arr,86700);
 const overnightEast={day,no:'512',stops:[
@@ -233,6 +251,15 @@ try{
  }
  const origin='https://railway.example';
  let cookie='';
+ {
+  // Platforms are fetched once per minute however many boards ask, and blanks are dropped.
+  const mocked=globalThis.fetch;let calls=0;
+  globalThis.fetch=async(url,init)=>String(url).includes('StationLiveBoard')?(calls++,Response.json({StationLiveBoards:[{StationID:'1020',TrainNo:'129',Platform:'1B'},{StationID:'1020',TrainNo:'131',Platform:''}]})):mocked(url,init);
+  const ask=()=>cache.fetch(new Request('https://internal/api/tra-platforms')).then(r=>r.json());
+  const replies=await Promise.all([ask(),ask()]);await ask();
+  assert.deepEqual(replies[1].platforms,{'1020':{129:'1B'}});assert.equal(calls,1);
+  globalThis.fetch=mocked;
+ }
  const admin=(path,method='GET',body,requestOrigin=origin)=>cache.fetch(new Request(origin+'/api/tra-admin/'+path,{
   method,headers:{Origin:requestOrigin,Cookie:cookie,'Content-Type':'application/json'},
   body:body===undefined?undefined:JSON.stringify(body),
