@@ -3,6 +3,7 @@ import {Network,normalizeTimetable,dateKey,DAY,timestamp,stationID,chooseService
 import {PositionStream} from './tra-stream.mjs';
 import {traAdmin,canEditRun} from './tra-admin.mjs';
 import {ingest} from './tra-ingest.mjs';
+import {archiveFinished,mergeRecords,pruneArchive} from './tra-archive.mjs';
 const API='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/';
 const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'};
 const response=(body,status=200)=>Response.json(body,{headers,status});
@@ -75,12 +76,14 @@ export class TraCache extends DurableObject{
      for(const [no,schedule] of Object.entries(update.data))await storage.put(prefix+no,schedule);
      await storage.put('ttmeta:'+update.day,{at:now,source:update.source});
     }
+    await archiveFinished(storage,prev.trains,next.trains,[day,yesterday]);
     await saveLive(storage,next.trains);
     await storage.put('meta',{attempt:now,sourceAt:next.sourceAt,fetchedAt:now});
    });
    for(const [key] of await this.ctx.storage.list({prefix:'override:'})){
     if(key.split(':')[1]<dateKey(Date.now()-DAY))await this.ctx.storage.delete(key);
    }
+   await pruneArchive(this.ctx.storage,yesterday);
    // Retain current and previous service day only.
    for(const prefix of ['ttrow:','ttmeta:'])for(const [key] of await this.ctx.storage.list({prefix})){if(![day,yesterday].includes(key.split(':')[1]))await this.ctx.storage.delete(key);}
   }catch(e){
@@ -118,7 +121,7 @@ export class TraCache extends DurableObject{
     const key=url.searchParams.get('key');
     if(!/^\d{4}-\d{2}-\d{2}:[A-Za-z0-9]+$/.test(key??''))return response({error:'Invalid train key'},400);
     const train=(await loadLive(storage))[key];
-    return response({history:(train?.history??[]).map(({id,index,time,reportedDelay})=>({id,index,time,reportedDelay})),delays:train?.delays??[]});
+    return response(mergeRecords(await storage.get('archive:'+key),train));
    }
    if(p==='/api/tra-timetable')return response({scheduleRevision,schedules:await this.getSchedules(day,yesterday,storage,overrides)});
    if(p==='/api/tra-snapshot')return response({...meta,scheduleRevision,trains:Object.values(live??await loadLive(storage)).map(({delays,...r})=>({...r,history:r.history.slice(-12)}))});

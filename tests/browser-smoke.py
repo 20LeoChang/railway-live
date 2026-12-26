@@ -42,8 +42,11 @@ class Handler(SimpleHTTPRequestHandler):
     r={'sourceAt':int(time.time()*1000),'fetchedAt':int(time.time()*1000),'scheduleRevision':'mock1','trains':[{'key':day+':129','no':'129','day':day,'type':'1108','delay':0,'current':{'id':'1010','index':1,'time':int(now*1000),'seen':int(now*1000),'stop':False,'section':0},'lastSeen':int(time.time()*1000),'sourceAt':int(time.time()*1000),'hidden':False}]}
    elif path=='/api/tra-history':
     r={'history':[{'id':'1000','index':0,'time':int(now*1000)-240000}]}
+    if '%3A3888' in self.path:r={'history':[{'id':'4220','index':0,'time':int((now-7200)*1000),'reportedDelay':0},{'id':'4190','index':3,'time':int((now-6000)*1000),'reportedDelay':6}],'delays':[[int((now-7300)*1000),0],[int((now-6100)*1000),6]]}
+    if '%3A3777' in self.path:r={'history':[],'delays':[]}
    elif path=='/api/tra-timetable':
-    r={'scheduleRevision':'mock1','schedules':[{'day':day,'no':'129','type':'1108','name':'自強','direction':1,'stops':[{'id':'1000','arr':sec-300,'dep':sec-300},{'id':'1020','arr':sec+300,'dep':sec+360},{'id':'1080','arr':sec+1800,'dep':sec+1860}]},{'day':day,'no':'3999','type':'1131','name':'區間','direction':1,'stops':[{'id':'4220','arr':sec+3600,'dep':sec+3600},{'id':'4400','arr':sec+7200,'dep':sec+7200}]}]}
+    ran=[{'id':'4220','arr':sec-7200,'dep':sec-7200},{'id':'4200','arr':sec-6660,'dep':sec-6600},{'id':'4190','arr':sec-6360,'dep':sec-6300},{'id':'4170','arr':sec-5400,'dep':sec-5400}]
+    r={'scheduleRevision':'mock1','schedules':[*({'day':day,'no':no,'type':'1131','name':'區間','direction':0,'stops':ran} for no in ('3888','3777')),{'day':day,'no':'129','type':'1108','name':'自強','direction':1,'stops':[{'id':'1000','arr':sec-300,'dep':sec-300},{'id':'1020','arr':sec+300,'dep':sec+360},{'id':'1080','arr':sec+1800,'dep':sec+1860}]},{'day':day,'no':'3999','type':'1131','name':'區間','direction':1,'stops':[{'id':'4220','arr':sec+3600,'dep':sec+3600},{'id':'4400','arr':sec+7200,'dep':sec+7200}]}]}
    else:r={'error':'mock unavailable for metro'}
    data=json.dumps(r).encode();self.send_response(200 if 'tra-' in path else 503);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(data)
   else:super().do_GET()
@@ -63,7 +66,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -79,8 +82,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25'):
-    assert page.locator('h1 small').inner_text()=='3.0beta25'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26'):
+    assert page.locator('h1 small').inner_text()=='3.0beta26'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -112,7 +115,7 @@ try:
     page.wait_for_selector('[data-nearby] [data-station]')
     assert page.locator('[data-nearby] [data-station]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta25':
+    if beta=='3.0beta26':
      assert not page.locator('#coreArea').is_visible()
      board_open=lambda:page.evaluate("!document.querySelector('#traPids').hidden")
      # A train that has not departed can be searched and opened, from the search page and from a board.
@@ -131,6 +134,13 @@ try:
      assert page.locator('#v1DetailTimeline .v1TripRow').count()>5
      page.wait_for_function("() => { const text=document.querySelector('#v1DetailTimeline').innerText; return text.includes('模擬 P50') && !/推算中|推算失敗/.test(text); }",timeout=60000)
      page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
+     # Today's finished runs keep their delays; one whose records are gone says so.
+     for no,expected in (('3888','+6'),('3777','沒有保留誤點紀錄')):
+      page.locator('[data-page="search"]').click();page.locator('#search').fill(no)
+      page.locator('[data-tra-key$=":'+no+'"]').click()
+      page.wait_for_function("text=>document.querySelector('#v1DetailPage').innerText.includes(text)",arg=expected,timeout=8000)
+      assert '已結束行程' in summary.inner_text()
+      page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
      page.locator('[data-page="map"]').click();assert not page.locator('#v1OpenDetail').is_visible()
      page.locator('[data-page="station"]').click();page.locator('#traStationSearch').fill('高雄')
      page.locator('[data-results] [data-kind="tra"]').first.click()

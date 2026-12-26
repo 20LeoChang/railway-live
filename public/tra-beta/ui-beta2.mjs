@@ -123,10 +123,11 @@ export async function install(bridge){
   const now=Date.now();
   const cache=histories.get(key);
   if(cache&&now-cache.at<30000)return;
-  const entry={at:now,rows:cache?.rows??[],delays:cache?.delays??[]};
+  const entry={at:now,rows:cache?.rows??[],delays:cache?.delays??[],loaded:cache?.loaded};
   histories.set(key,entry);
   get('/api/tra-history?key='+encodeURIComponent(key)).then(result=>{
    entry.rows=Array.isArray(result.history)?result.history:[];
+   entry.loaded=true;
    entry.delays=Array.isArray(result.delays)?result.delays:[];
    bridge.refreshTRA();
   }).catch(()=>{});
@@ -140,20 +141,23 @@ export async function install(bridge){
    if(!t)return null;
    openedKey=showDetail?key:null;
    const edit=editFor(t), title=identity(t,edit);
-   let plan=[],passPlan=null;
+   let plan=[],passPlan=null,noRecords=false;
    if(schedule&&!routeCache.has(key))routeCache.set(key,graph.route(schedule));
    const leg=schedule&&!t.idle?trainLeg(routeCache.get(key),t):null;
    if(showDetail&&schedule){
     if(!t.early)loadHistory(key);
-    const history=[...(histories.get(key)?.rows??[]),t.anchor].filter(Boolean);
+    const records=histories.get(key),history=[...(records?.rows??[]),t.anchor].filter(Boolean);
+    // A finished run is filled in as far as it was last seen, not to the end of its timetable.
+    const lastSeen=t.idle&&!t.early?routeCache.get(key).visits[history.at(-1)?.index]?.x:undefined;
+    noRecords=t.idle&&!t.early&&Boolean(records?.loaded)&&!history.length;
     if(passing)passPlan=planFor(t,schedule,routeCache.get(key));
-    plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times,{delays:histories.get(key)?.delays,x:leg?.x??(t.idle&&!t.early?Infinity:undefined)});
+    plan=timetableRows(schedule,routeCache.get(key),history,passing,Date.now(),passPlan?.times,{delays:histories.get(key)?.delays,x:leg?.x??lastSeen});
    }
    const ids=plan.map(stop=>stop.id);
    const at=ids.indexOf(t.from),next=ids.indexOf(t.next),to=ids.indexOf(t.to);
    const progress=leg?rowProgress(routeCache.get(key),ids,leg.x):t.to?(at>=0&&to>at?(at+to)/2:next>0?next-.5:null):at>=0?at:null;
    const marker=markers.get(key)?.getLatLng();
-   return {leg:leg&&{from:name(leg.from),to:leg.to&&name(leg.to),progress:leg.progress,place:placeText(leg,name)},title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs:t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
+   return {leg:leg&&{from:name(leg.from),to:leg.to&&name(leg.to),progress:leg.progress,place:placeText(leg,name)},title:title.name,color:title.color,dest:name(t.dest),idle:t.idle,position:t.idle?t.departs+(noRecords?' · 沒有保留誤點紀錄':''):t.to?name(t.from)+' → '+name(t.to):name(t.from)+' · 停站',
     equipment:edit?[edit.model||t.model,
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
