@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {Network} from '../public/tra-beta/routing.mjs';
+import {Network, dateStart} from '../public/tra-beta/routing.mjs';
 import {Ensemble} from '../public/tra-beta/particle.mjs';
 
 // Live-board records of three trains on 2026-12-26, a holiday running mostly to time.
@@ -69,4 +69,41 @@ for (const {s, h} of trains) {
   assert(middle(engine) <= before + 20, s.no + ' ' + name(record.id));
  }
 }
-console.log('PASS real records: a delay-only change never moves a train forward');
+// Trains 134 and 137 behind the blockage at Liuying: the board kept adding minutes while
+// their last record stayed the same.
+{
+ const id = station => Object.values(network.stations).find(s => s.name === station).id;
+ const day = '2026-12-26', base = dateStart(day) / 1000, clock = t => { const [h, m] = t.split(':'); return base + h * 3600 + m * 60; };
+ const stops = rows => rows.map(([station, arr, dep]) => ({id: id(station), arr: clock(arr) - base, dep: clock(dep) - base}));
+ const north = {day, no: '134', type: '1108', name: '自強', tripLine: 1, direction: 0, stops: stops([['臺南', '15:04', '15:06'], ['善化', '15:18', '15:19'], ['新營', '15:32', '15:33'], ['嘉義', '15:49', '15:51']])};
+ const south = {day, no: '137', type: '110G', name: '自強(3000)', tripLine: 1, direction: 1, stops: stops([['嘉義', '15:14', '15:16'], ['臺南', '15:53', '15:55']])};
+ const blocked = (schedule, station, time, reported) => {
+  const route = net.route(schedule), record = {id: id(station), index: route.visits.find(v => v.id === id(station)).index, time: time * 1000, reportedDelay: reported};
+  return start(route, record, schedule);
+ };
+ const place = (train, reported, delay, at) => {
+  const engine = train.engine();
+  engine.assimilate(train.observation, delay, clock(at));engine.advance(clock(at));
+  const p = engine.result(clock(at));
+  return name(p.from) + (p.to ? '→' + name(p.to) : '');
+ };
+ const a = blocked(north, '林鳳營', 1798270112, 1), b = blocked(south, '新營', 1798270542, 7);
+ assert.equal(place(a, 1, 19, '15:49'), '柳營→新營');
+ assert.equal(place(a, 1, 19, '15:52'), '新營');
+ assert.equal(place(b, 7, 18, '15:48'), '新營→柳營');
+ // Minute by minute, the shown train waits rather than reversing, and never waits inside the next stop.
+ for (const [train, reported, delay] of [[a, 1, 19], [b, 7, 18]]) {
+  const engine = train.engine();
+  let shown = 0, current = reported;
+  for (let t = train.now; t < clock('15:50'); t += 5) {
+   const next = Math.min(delay, reported + Math.max(0, Math.floor((t - train.now) / 60) - 1));
+   if (next !== current) engine.assimilate(train.observation, current = next, t);
+   engine.advance(t);
+   const p = engine.result(t);
+   assert(p.x >= shown - 1, 'reversed by ' + (shown - p.x) + ' m');
+   assert(p.to, 'reached the next stop early');
+   shown = p.x;
+  }
+ }
+}
+console.log('PASS real records: delay-only changes, trains waiting behind a blockage');
