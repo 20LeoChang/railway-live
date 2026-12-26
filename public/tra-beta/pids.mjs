@@ -114,10 +114,20 @@ export function installPids({schedules, positions, network, route, name, kind, o
   button.onclick = () => { const key = button.dataset.key; close(); open(key); };
   return button;
  }
- function put(element, text) { if (element.textContent !== text) element.textContent = text; }
+ const still = matchMedia('(prefers-reduced-motion: reduce)');
+ function animate(element, frames, duration) {
+  if (!still.matches) element.animate(frames, {duration, easing: 'cubic-bezier(.2,.7,.2,1)'});
+ }
+ // Returns whether text that was already showing has changed.
+ function put(element, text) {
+  const old = element.textContent;
+  if (old !== text) element.textContent = text;
+  return Boolean(old) && old !== text;
+ }
  function fill(button, row) {
   const {schedule} = row, cells = button.children, label = kind(row);
   const local = label.name.startsWith('區間');
+  const sameTrain = button.dataset.key === row.key;
   button.dataset.key = row.key;
   button.disabled = !row.train;
   const state = row.terminates ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
@@ -128,7 +138,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   put(cells[2], schedule.no);
   put(cells[3], label.name + (/^(自強|莒光|復興)$/.test(label.name) ? '號' : ''));
   put(cells[4], via(row));
-  put(cells[5], statusText(row));
+  if (put(cells[5], statusText(row)) && sameTrain) animate(cells[5], [{opacity: 0, transform: 'translateY(60%)'}, {opacity: 1, transform: 'none'}], 350);
  }
  function render() {
   const now = Date.now() / 1000, stage = find('.tra-pids-stage');
@@ -140,10 +150,14 @@ export function installPids({schedules, positions, network, route, name, kind, o
    const rows = departures(schedules(), positions(), station.id, now, direction);
    const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * 2.3)));
    const shown = rows.slice(0, count);
+   const previous = [...body.children].map(element => element.dataset.key);
    body.querySelector('.tra-pids-empty')?.remove();
    while (body.children.length > shown.length) body.lastChild.remove();
    while (body.children.length < shown.length) body.append(createRow());
+   // When the first train leaves, the rest roll up one line, as on the real board.
+   const rolled = shown.length && body.children[0].dataset.key && body.children[0].dataset.key !== shown[0].key && previous[1] === shown[0].key;
    shown.forEach((row, i) => fill(body.children[i], row));
+   if (rolled) for (const element of body.children) animate(element, [{transform: 'translateY(100%)'}, {transform: 'none'}], 500);
    if (!shown.length) body.innerHTML = '<p class="tra-pids-empty">目前沒有可顯示的列車</p>';
   }
   const at = hhmm(now), [hour, minute] = at.split(':').map(Number);
@@ -182,9 +196,11 @@ export function installPids({schedules, positions, network, route, name, kind, o
   find('.tra-pids-close').focus();
   keepAwake();
  }
- turn.onclick = () => { turned = !turned; turn.textContent = turned ? '轉為直式' : '轉為橫式'; render(); render(); };
+ turn.onclick = () => { turned = !turned; turn.textContent = turned ? '轉為直式' : '轉為橫式'; render(); render(); animate(find('.tra-pids-screen'), [{opacity: 0}, {opacity: 1}], 350); };
  find('.tra-pids-close').onclick = close;
  document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+ // Safari on iPhone shows :active styles only when the page listens for touches.
+ document.addEventListener('touchstart', () => {}, {passive: true});
  document.addEventListener('visibilitychange', () => { if (!document.hidden && !root.hidden) { render(); keepAwake(); } });
  addEventListener('resize', () => { if (!root.hidden) render(); });
  return {show};
