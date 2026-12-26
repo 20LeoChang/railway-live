@@ -100,7 +100,7 @@ export function installPids({schedules, positions, network, name, kind, open}) {
   button.dataset.key = row.key;
   button.disabled = !row.train;
   const state = row.terminates ? 'closed' : row.state === 'later' && row.delay > 0 ? 'late' : row.state;
-  button.className = 'tra-pids-row ' + state + (local ? '' : ' express') + (/^(普悠瑪|復興)$/.test(label.name) ? ' dark' : '');
+  button.className = 'tra-pids-row ' + state + (local ? '' : ' express') + (/^(普悠瑪|復興)$/.test(label.name) ? ' dark' : '') + (label.name.length > 3 ? ' long' : '');
   button.style.setProperty('--kind', label.color);
   put(cells[0], hhmm(row.planned));
   put(cells[1], name(schedule.stops.at(-1).id));

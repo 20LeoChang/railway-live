@@ -9,14 +9,10 @@
 .railway-beta2 .tra-beta-status[hidden]{display:none}
 .railway-beta2 .tra-beta-panel{position:static;transform:none;max-height:none;margin:12px auto}
 .railway-beta2 #traQuery,.railway-beta2 #traList,.railway-beta2 #traClose{display:none}
-.railway-beta2 #traStationSearch{display:block;width:100%;margin:12px 0}
 .railway-beta2 .tra-icon .trainpin{pointer-events:auto}
 .railway-beta2 #traBetaPanel[hidden],.railway-beta2 #traPassing[hidden]{display:none}
-.railway-beta2 #listView,.railway-beta2 #v1SearchStations,.railway-beta2 .tra-board-selected #platformView{display:none}
+.railway-beta2 #listView,.railway-beta2 #v1SearchStations{display:none}
 .railway-beta2 #traBetaStatus{background:#fff;color:#24313f}
-.railway-beta2 .tra-station-row{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;padding:16px 4px}
-.railway-beta2 .tra-station-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:white}
-.railway-beta2 .tra-station-row b{font-size:1.15rem}
 .railway-beta2 #traPassing{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:16px;z-index:2;box-shadow:0 1px 8px #0002}
 .railway-beta2 #traPassing[aria-pressed=true]{background:#0073b9;color:#fff}
 .railway-beta2 #v1DetailPage:has(#traPassing:not([hidden])){padding-bottom:64px}
@@ -51,7 +47,6 @@
 .railway-beta2 .tra-dest{text-align:right}
 .railway-beta2 .tra-dest small{display:block;margin-top:4px;color:var(--muted)}
 body.tra-pids-open{overflow:hidden}
-.railway-beta2 #traBoard .tra-pids-launch{background:#101b33;color:#e9fbff;border-color:#101b33}
 #traPids{position:fixed;inset:0;z-index:5000;overflow:hidden;background:#0c0d10;color:#f5fbff}
 #traPids[hidden]{display:none}
 .tra-pids-stage{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -78,6 +73,7 @@ body.tra-pids-open{overflow:hidden}
 button.tra-pids-row>span:nth-child(6){justify-self:center;min-width:1.9em;height:1.55em;line-height:1.55em;border-radius:.35em;background:#e9f8ff;color:#14202a}
 button.tra-pids-row>span:nth-child(6):empty{background:#4a4f58}
 .tra-pids-row.express.dark>span:nth-child(3),.tra-pids-row.express.dark>span:nth-child(4){color:#fff}
+.tra-pids-row.long>span:nth-child(4){font-size:.78em}
 .tra-pids-row.late>span:nth-child(7){color:#ff5148}
 .tra-pids-row.closed>span:nth-child(7){color:#ffa02e}
 .tra-pids-row.arriving>span:nth-child(7),.tra-pids-row.stopped>span:nth-child(7){color:#7dff8e}
@@ -100,3 +96,35 @@ button.tra-pids-row>span:nth-child(6):empty{background:#4a4f58}
 .wide .tra-pids-clock time i{font-size:clamp(18px,2.6vmax,48px)}
 @keyframes tra-pids-blink{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.tra-pids-row.arriving>span:nth-child(7){animation:none}}
+.railway-beta2.tra-station-list #coreArea,.railway-beta2.tra-station-list #regionalArea,.railway-beta2 #platformStation,.railway-beta2 #regionalStation{display:none}
+.railway-beta2 [data-trip-station]{cursor:pointer}
+.railway-beta2 [data-trip-station]:active{background:#0875af14}
+.railway-beta2 [data-trip-station] .v1StationName::after{content:"›";margin-left:auto;padding-left:8px;color:var(--muted);font-weight:400}
+.railway-beta2 [data-trip-station] .v1StationName{display:flex;align-items:center}
+.tra-station-target{cursor:pointer}
+#traStationPage[hidden],#traStationPage [hidden]{display:none}
+#traStationPage h2{margin:0 0 6px;font-size:17px}
+#traStationPage .panel{margin:12px 0;padding:14px}
+.tra-station-search{position:sticky;top:0;z-index:5;padding:8px 0;background:var(--bg,#f5f7fa)}
+#traStationSearch{display:block;box-sizing:border-box;width:100%;padding:13px 14px;font-size:16px}
+.tra-station-search [role=group]{display:flex;gap:8px;margin-top:8px}
+.tra-station-search [data-system]{flex:1;padding:8px}
+.tra-station-search [aria-pressed=true]{background:#24313f;border-color:#24313f;color:#fff}
+#traGpsStatus{margin:6px 0;color:var(--muted);font-size:13px}#traGpsStatus:empty{display:none}
+.tra-station-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:12px 2px;border:0;border-radius:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;text-align:left}
+.tra-station-row:last-child{border-bottom:0}
+.tra-station-icon{display:grid;place-items:center;height:30px;border-radius:8px;color:#fff;font-size:12px;font-weight:700}
+.tra-station-name b{display:block;font-size:17px}
+.tra-station-name small{display:block;margin-top:2px;color:var(--muted);font-size:13px}
+.tra-station-name small i{display:inline-block;margin-right:12px;font-style:normal;font-variant-numeric:tabular-nums}
+.tra-station-more{color:var(--muted);font-size:13px;white-space:nowrap}
+#traStationPage details{border-bottom:1px solid var(--border)}
+#traStationPage details:last-child{border-bottom:0}
+#traStationPage summary{display:flex;align-items:center;gap:10px;padding:13px 2px;font-weight:600;cursor:pointer;list-style:none}
+#traStationPage summary::-webkit-details-marker{display:none}
+#traStationPage summary i{width:6px;height:20px;border-radius:3px}
+#traStationPage summary small{margin-left:auto;color:var(--muted)}
+#traStationPage summary::after{content:"›";color:var(--muted)}
+#traStationPage details[open] summary::after{transform:rotate(90deg)}
+.tra-metro-head{display:flex;align-items:center;gap:12px;margin:10px 0}
+.tra-metro-head b{font-size:19px}

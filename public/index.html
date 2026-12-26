@@ -194670,7 +194670,7 @@ function sharedRows223(ids,plan,progress,observed,showDelay=false,stationName=na
     return ids.map((id,i)=>{const x=plan[i]||{},a=observed.get(id+'|arrival_estimated'),d=observed.get(id+'|departure_estimated');
         const past=Number.isFinite(d)||(Number.isFinite(progress)&&progress>i);
         const time=(label,at,actual,estimate)=>{const delta=estimate??(showDelay&&x.source!=='nominal'&&Number.isFinite(actual)&&Number.isFinite(at)?(actual-at)/1000:null);return `<div class="v1TimeEntry"${x.interpolated?' title="依前後 CTC 紀錄內插"':''}><small>${label}</small><span>${esc(v1HHMM(at))}</span><b style="color:${v1Color(delta)}">${Number.isFinite(delta)?v1DeltaText(delta):'&nbsp;'}</b></div>`;};
-        return `<div class="v1TripRow ${past?'past':''}${Number.isFinite(x.pass)?' v1PassRow':''}"><div class="v1Times">${Number.isFinite(x.pass)?time('通',x.pass,null,x.delta):(i?time('到',x.arr,a,x.arrivalDelta):'')+(i<ids.length-1?time('發',x.dep,d,x.departureDelta):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
+        return `<div data-trip-station="${esc(id)}" class="v1TripRow ${past?'past':''}${Number.isFinite(x.pass)?' v1PassRow':''}"><div class="v1Times">${Number.isFinite(x.pass)?time('通',x.pass,null,x.delta):(i?time('到',x.arr,a,x.arrivalDelta):'')+(i<ids.length-1?time('發',x.dep,d,x.departureDelta):'')}</div><div class="v1TrackLine"></div><div class="v1StationName">${esc(stationName(id))}</div></div>`;
     }).join('');
 }
 function sharedTimeline223(line,ids,plan,progress,observed,note,formal=false,{color=C[line][1],stationName=nameOf}={}){
@@ -196285,6 +196285,12 @@ if(['3.0beta1','3.0beta15'].includes(traVersion)){
    ],
    openMetro:k=>v1Open(k),
    onPage:fn=>{notifyPage=fn;fn(v1Page);},
+   onTripStation:fn=>$('v1DetailPage').addEventListener('click',e=>{
+    const row=e.target.closest('[data-trip-station]');
+    if(row)fn(row.dataset.tripStation,traDetail);
+   }),
+   closeDetail:()=>$('v1Back').click(),
+   showStations:()=>v1SetPage('station'),
    showMap:()=>v1SetPage('map'),
    query:()=>$('search').value,
    onQuery:fn=>$('search').addEventListener('input',fn),
