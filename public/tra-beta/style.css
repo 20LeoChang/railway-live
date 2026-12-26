@@ -152,3 +152,12 @@ body.tra-pids-open{overflow:hidden}
 .railway-beta2 [data-trip-station]{transition:background-color .2s ease}
 }
 @keyframes tra-rise{from{opacity:0;transform:translateY(10px)}}
+.tra-mini{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;width:100%}
+.tra-mini-head,.tra-mini-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tra-mini-head>b:first-child{font-size:16px}
+.tra-mini-delay{white-space:nowrap}
+.tra-leg{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;white-space:nowrap}
+.tra-leg i{position:relative;flex:1;height:5px;border-radius:3px;background:linear-gradient(var(--leg),var(--leg)) 0/var(--at,0%) 100% no-repeat #d9dfe6}
+.tra-leg i b{position:absolute;top:50%;left:var(--at,0%);width:15px;height:15px;box-sizing:border-box;margin:-7.5px;border:3px solid #fff;border-radius:50%;background:var(--leg);box-shadow:0 0 0 1px #0003}
+.tra-mini-foot span b{font-size:16px}
+.tra-mini-foot small{margin-left:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}

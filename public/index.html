@@ -196246,8 +196246,14 @@ if(['3.0beta1','3.0beta19'].includes(traVersion)){
    const t=getTRA(),el=$('detail');
    el.classList.toggle('hidden',!t||t.idle||v1Page!=='map');
    if(!t||t.idle||v1Page!=='map')return;
-   const html=sharedMini223(t);
-   if(el.innerHTML!==html)el.innerHTML=html;
+   if(!t.leg){const html=sharedMini223(t);if(el.innerHTML!==html)el.innerHTML=html;return;}
+   const html='<div class="v1Mini tra-mini" style="--leg:'+t.color+'"><div class="tra-mini-head"><b style="color:'+t.color+'">'+esc(t.title)+' 往'+esc(t.dest)+'</b><b class="tra-mini-delay" style="color:'+v1Color(t.delay)+'">'+esc(t.label)+'</b></div>'+
+    '<div class="tra-leg"><span>'+esc(t.leg.from)+'</span><i aria-hidden="true"><b></b></i><span>'+esc(t.leg.to||'終點')+'</span></div>'+
+    '<div class="tra-mini-foot"><span><b>'+esc(t.leg.place)+'</b><small></small></span><button id="v1OpenDetail">列車詳情 ›</button></div></div>';
+   // Only the dot and the speed move each second, so the card itself is left alone.
+   if(el._html!==html||!el.querySelector('.tra-mini')){el.innerHTML=html;el._html=html;}
+   el.querySelector('.tra-leg i').style.setProperty('--at',(t.leg.progress*100).toFixed(1)+'%');
+   el.querySelector('.tra-mini-foot small').textContent=t.speed.toFixed(0)+' km/h';
   };
   v1RenderDetail=()=>{
    if(!traDetail)return metroDetail();

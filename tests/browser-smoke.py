@@ -103,6 +103,8 @@ try:
     page.locator('#v1Track').click()
     assert page.locator('#follow').evaluate("(button) => button.classList.contains('active')")
     assert '129次' in page.locator('#detail .v1Mini').inner_text()
+    assert page.locator('#detail .tra-leg').inner_text().split()==['臺北','板橋']
+    assert ' → ' in page.locator('#detail .tra-mini-foot').inner_text()
     assert not page.locator('#traBetaPanel').is_visible()
     page.locator('[data-page="station"]').click()
     page.wait_for_selector('[data-nearby] [data-station]')
