@@ -153,6 +153,8 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  // A digit drum only turns forwards; a word passes a blank leaf.
  assert.deepEqual(leavesBetween('8','1'),['9','0','1']);assert.deepEqual(leavesBetween('','2'),['0','1','2']);
  assert.deepEqual(leavesBetween('基隆','七堵'),['','七堵']);assert.deepEqual(leavesBetween('','七堵'),['七堵']);assert.deepEqual(leavesBetween('5',''),['']);
+ assert.deepEqual(leavesBetween('潮州','七堵',['','七堵','基隆','潮州','嘉義']),['嘉義','','七堵']);
+ assert.equal(leavesBetween('','30',Array.from({length:40},(_,i)=>i?String(i):'')).length,9);
  assert.equal(announcement({no:'447',type:'普悠瑪',dest:'樹林',state:'later',late:0,calls:['板橋','樹林']}),'447次 普悠瑪 往樹林　沿途停靠：板橋、樹林');
  // Round the island, back at the origin: calls already made are gone from the board.
  const loop={day,no:'1',direction:1,name:'環島',stops:[stop('1000',22920,22920),stop('1080',24600,24780),stop('7000',60000,60300),stop('1000',72000,72000)]};

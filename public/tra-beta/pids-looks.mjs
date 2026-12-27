@@ -25,7 +25,7 @@ export function animate(element, frames, options) {
 }
 
 // ---- Split flap ----
-const TURN = 90; // ms per leaf
+const TURN = 90, LONGEST = 9; // ms per leaf, and most leaves in one go
 function leaf(text, half) {
  const element = document.createElement('i');
  element.className = 'leaf ' + half;
@@ -46,23 +46,28 @@ async function turnLeaf(flap, from, to) {
  falling.remove(); under.remove(); landing.remove();
 }
 // The leaves a drum passes on its way from one face to the next.
-export function leavesBetween(from, to) {
+// `drum` lists the faces in order; a long way round is cut to its last few leaves.
+export function leavesBetween(from, to, drum = []) {
  if (/^\d$/.test(to)) {
   const start = /^\d$/.test(from) ? Number(from) : -1, leaves = [];
   for (let n = start; ; ) { n = (n + 1) % 10; leaves.push(String(n)); if (n === Number(to)) return leaves; }
  }
- return ['', to].slice(to === '' || from === '' ? 1 : 0);
+ const faces = drum.includes(to) ? drum : ['', to], end = faces.indexOf(to), leaves = [];
+ for (let n = faces.indexOf(from); leaves.at(-1) !== to; ) leaves.push(faces[n = (n + 1) % faces.length]);
+ return end < 0 ? [to] : leaves.slice(-LONGEST);
 }
-export function setFlap(flap, text) {
+export function setFlap(flap, text, drum) {
  if (flap.dataset.value === text) return;
  flap.dataset.value = text;
  flap.classList.toggle('squeeze', text.length > 3);
  if (still.matches || !flap.isConnected || document.hidden) { flap.firstChild.textContent = text; return; }
  if (flap.turning) return; // The running turn carries on to the newest value.
  flap.turning = (async () => {
+  // The drums of a real board do not all start at once.
+  await new Promise(done => setTimeout(done, Math.random() * 280));
   while (flap.firstChild.textContent !== flap.dataset.value) {
    const target = flap.dataset.value;
-   for (const next of leavesBetween(flap.firstChild.textContent, target)) {
+   for (const next of leavesBetween(flap.firstChild.textContent, target, drum)) {
     if (!flap.isConnected) { flap.firstChild.textContent = flap.dataset.value; break; }
     if (next !== flap.firstChild.textContent) await turnLeaf(flap, flap.firstChild.textContent, next);
    }
@@ -73,18 +78,20 @@ export function setFlap(flap, text) {
 const flap = (name = '') => '<b class="flap ' + name + '" data-value=""><i></i></b>';
 const both = (zh, en) => '<span>' + zh + '<small>' + en + '</small></span>';
 
+const VIAS = ['', '山線', '海線', '北迴線', '東線', '南迴線', '宜蘭線', '內灣線', '六家線', '集集線', '沙崙線', '平溪線', '深澳線'];
+const TYPES = ['', '區間車', '區間快', '莒光', '復興', '自強', '新自強', '太魯閣', '普悠瑪', '環島之星'];
+const REMARKS = ['', '準點', '進站中', '停靠中', '不載客'];
 const flapBoard = {
  head: '<span></span>' + both('開往', 'DESTINATION') + both('車次', 'TRAIN NO.') + both('經由', 'VIA') + both('車種', 'TYPE') + both('開車時刻', 'DEPT. TIME') + both('備註', 'REMARKS'),
- cells: '<span class="lamps"><i></i><i></i></span><span>' + flap('wide') + '</span><span>' + flap('digit').repeat(4) + '</span><span>' + flap('wide') + '</span><span>' + flap('wide type') + '</span><span>' +
-  flap('digit').repeat(2) + '<em>:</em>' + flap('digit').repeat(2) + '</span><span>' + flap('wide remark') + '</span>',
+ cells: '<span class="lamps"><i></i><i></i></span><span>' + flap('wide') + '</span><span>' + flap('digit').repeat(4) + '</span><span>' + flap('wide') + '</span><span>' + flap('wide') + '</span><span>' +
+  flap('digit').repeat(2) + '<em>:</em>' + flap('digit').repeat(2) + '</span><span>' + flap('wide') + '</span>',
  height: 2.05, padded: true,
- fill(row, item) {
+ fill(row, item, drums) {
   const flaps = row.querySelectorAll('.flap'), time = item ? item.time.replace(':', '') : '';
   const via = !item || item.via === '-' ? '' : item.via.endsWith('線') ? item.via : item.via + '線';
   const type = !item ? '' : item.type === '區間' ? '區間車' : item.type;
   [item?.dest ?? '', ...(item?.no ?? '').padStart(4).slice(-4).split('').map(c => c.trim()), via, type,
-   ...(time || '    ').split('').map(c => c.trim()), item?.status ?? ''].forEach((text, i) => setFlap(flaps[i], text));
-  row.dataset.type = type;
+   ...(time || '    ').split('').map(c => c.trim()), item?.status ?? ''].forEach((text, i) => setFlap(flaps[i], text, i === 0 ? drums.places : i === 5 ? VIAS : i === 6 ? TYPES : i === 11 ? REMARKS : undefined));
  },
 };
 
@@ -92,7 +99,7 @@ const flapBoard = {
 const ledBoard = {
  head: both('車次', 'Train No.') + both('開往', 'Destination') + both('時間', 'Dep.Time') + both('備註', 'Remarks'),
  cells: '<span></span>'.repeat(4),
- height: 1.75, most: 2, padded: true,
+ height: 1, most: 2, padded: true,
  fill(row, item) {
   [item?.no, item?.dest, item?.time, item?.status].forEach((text, i) => {
    if (row.children[i].textContent !== (text ?? '')) row.children[i].textContent = text ?? '';
@@ -108,13 +115,14 @@ export function announcement(item) {
  const notice = item.state === 'arriving' ? '　列車即將進站，請勿跨越黃線' : '';
  return train + notice + late + '　沿途停靠：' + item.calls.join('、');
 }
-export function setTicker(ticker, text) {
+// The line moves dot by dot.
+export function setTicker(ticker, text, dot) {
  const line = ticker.querySelector('span');
  if (line.textContent === text) return;
  line.textContent = text;
  line.getAnimations().forEach(animation => animation.cancel());
- const width = ticker.clientWidth, run = width + line.scrollWidth;
- animate(line, [{transform: 'translateX(' + width + 'px)'}, {transform: 'translateX(' + -line.scrollWidth + 'px)'}],
-  {duration: run / Math.max(60, width / 4.5) * 1000, iterations: Infinity, easing: 'linear'});
+ const width = Math.round(ticker.clientWidth / dot) * dot, length = Math.round(line.scrollWidth / dot) * dot, run = width + length;
+ animate(line, [{transform: 'translateX(' + width + 'px)'}, {transform: 'translateX(' + -length + 'px)'}],
+  {duration: run / Math.max(60, width / 4.5) * 1000, iterations: Infinity, easing: 'steps(' + Math.max(1, Math.round(run / dot)) + ')'});
 }
 export const boards = {flap: flapBoard, led: ledBoard};

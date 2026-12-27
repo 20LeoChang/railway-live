@@ -71,6 +71,7 @@ const SEGMENTS = {a: 'M3 1h8l-2 2H5z', b: 'M12 2v8l-2-1V4z', c: 'M12 12v8l-2-2v-
 const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 const digit = value => '<svg viewBox="0 0 14 22" aria-hidden="true">' + [...DIGITS[value]].map(s => '<path d="' + SEGMENTS[s] + '"/>').join('') + '</svg>';
 
+const LED_DOTS = 282; // the sign's width, lamps and side plate together
 const COLUMNS = ['時間', '開往', '車次', '車種', '經由', '狀態'];
 // Compass names only make sense along the western main line.
 const WESTERN = ['west', 'mountain', 'coastal', 'south', 'chengzhui'];
@@ -100,7 +101,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
  const panels = [find('.up'), find('.down')].map((element, direction) =>
   ({direction, heading: element.querySelector('h2'), head: element.querySelector('.tra-pids-head'), body: element.querySelector('.tra-pids-rows'),
    ticker: element.querySelector('.tra-pids-ticker'), side: element.querySelector('aside strong')}));
- let station = null, timer = null, lock = null, opener = null, turned = false, look = null;
+ let station = null, timer = null, lock = null, opener = null, turned = false, look = null, drums = {places: []};
 
  async function keepAwake() {
   try {
@@ -176,7 +177,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   button.dataset.key = item?.key ?? '';
   button.disabled = !item;
   button.className = 'tra-pids-row ' + (!item ? 'blank' : item.state === 'later' && item.late > 0 ? 'late' : item.state);
-  board.fill(button, item);
+  board.fill(button, item, drums);
  }
  function dress() {
   if (look === currentLook()) return;
@@ -191,8 +192,9 @@ export function installPids({schedules, positions, network, route, name, kind, o
   stage.classList.toggle('turned', turned);
   stage.classList.toggle('wide', width > height);
   // Whole device pixels keep the LED dots even.
-  const dots = Math.max(3, Math.round(Math.min(width, 900) / 290 * devicePixelRatio));
-  root.style.setProperty('--dot', dots / devicePixelRatio + 'px');
+  const face = look === 'led' ? panels[0].body.closest('section').clientWidth : 0;
+  const dot = Math.max(2, Math.floor(face * devicePixelRatio / LED_DOTS)) / devicePixelRatio;
+  root.style.setProperty('--dot', dot + 'px');
   const board = boards[look];
   for (const {direction, body, ticker} of panels) {
    const rows = departures(schedules(), positions(), station.id, now, direction, distance);
@@ -202,7 +204,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
     while (body.children.length > lines) body.lastChild.remove();
     while (body.children.length < lines) body.append(createRow());
     [...body.children].forEach((element, i) => fillBoard(board, element, items[i]));
-    if (look === 'led') setTicker(ticker, announcement(items[0]));
+    if (look === 'led') setTicker(ticker, announcement(items[0]), dot);
     continue;
    }
    const shown = rows.slice(0, count);
@@ -241,6 +243,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   station = next;
   opener = document.activeElement;
   dress();
+  drums = {places: ['', ...new Set([...schedules()].map(schedule => name(schedule.stops.at(-1).id)))]};
   title.textContent = station.name + '車站 · 模擬看板';
   find('.tra-pids-clock h1').textContent = station.name + '站最近開行列車時刻表';
   const western = WESTERN.some(line => network().lines[line].includes(station.id));
