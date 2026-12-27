@@ -11,7 +11,7 @@ import {nextCall,withLateness} from '../public/tra-beta/lateness.mjs';
 import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {advance,leavesBetween,retarget} from '../public/tra-beta/pids-flaps.mjs';
 import {announcement,placeDrum,remarkLeaves} from '../public/tra-beta/pids-looks.mjs';
-import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
+import {departures,lingering,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
 import {archiveFinished,pruneArchive} from '../src/tra-archive.mjs';
@@ -169,6 +169,12 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
   retarget(flap,'',undefined,1e5);retarget(flap,'9',undefined,1e5);assert.equal(advance(flap,2e5),0);assert.equal(flap.face,'9');
  }
  assert.equal(announcement({no:'447',type:'普悠瑪',dest:'樹林',state:'later',late:0,calls:['板橋','樹林']}),'447次 普悠瑪 往樹林　沿途停靠：板橋、樹林');
+ // Train 4183 at Taoyuan: shown leaving, then put back four seconds later by its arrival record.
+ {
+  const standing=new Map(),at={key:'4183',state:'stopped',due:10,planned:10},next={key:'139',state:'later',due:20,planned:20},keys=(rows,t)=>lingering(rows,standing,t).map(r=>r.key).join();
+  assert.equal(keys([at,next],100),'4183,139');assert.equal(keys([next],104),'4183,139');assert.equal(keys([at,next],108),'4183,139');
+  assert.equal(keys([next],123),'4183,139');assert.equal(keys([next],124),'139');assert.equal(standing.size,0);
+ }
  // Round the island, back at the origin: calls already made are gone from the board.
  const loop={day,no:'1',direction:1,name:'環島',stops:[stop('1000',22920,22920),stop('1080',24600,24780),stop('7000',60000,60300),stop('1000',72000,72000)]};
  const home={key:day+':1',from:'7000',to:'7010',next:'1000',delay:9,eta:base/1000+72000+540,speed:60};
