@@ -1,5 +1,6 @@
 import {nextCall} from './lateness.mjs';
 import {animate, announcement, boards, currentLook, placeDrum, setTicker} from './pids-looks.mjs';
+import {flapSheet} from './pids-flaps.mjs';
 import {dateStart} from './routing.mjs';
 
 const NEAR = 1000, SOON = 60; // a train is arriving within both of these, in metres and seconds
@@ -36,6 +37,20 @@ export function departures(schedules, positions, stationId, now, direction = nul
  }
  return rows.sort((a, b) => a.due - b.due || a.planned - b.planned);
 }
+// A train shown leaving may be put back a few seconds later, when the record of its arrival
+// comes in. It stays listed for a moment so the board does not turn over twice. `standing`
+// remembers the trains last seen at the station.
+const LEAVING = 15;
+export function lingering(rows, standing, now) {
+ for (const row of rows) if (row.state === 'stopped') standing.set(row.key, {row, seen: now});
+ const listed = new Set(rows.map(row => row.key)), kept = [];
+ for (const [key, {row, seen}] of standing) {
+  if (now - seen > LEAVING) standing.delete(key);
+  else if (!listed.has(key)) kept.push(row);
+ }
+ return kept.length ? [...kept, ...rows].sort((a, b) => a.due - b.due || a.planned - b.planned) : rows;
+}
+
 export function statusText({terminates, state, delay}) {
  if (terminates) return '不載客';
  if (state === 'stopped') return '停靠中';
@@ -101,7 +116,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
  const panels = [find('.up'), find('.down')].map((element, direction) =>
   ({direction, heading: element.querySelector('h2'), head: element.querySelector('.tra-pids-head'), body: element.querySelector('.tra-pids-rows'),
    ticker: element.querySelector('.tra-pids-ticker'), side: element.querySelector('aside strong')}));
- let station = null, timer = null, lock = null, opener = null, turned = false, look = null, drums = {places: []};
+ let station = null, timer = null, lock = null, opener = null, turned = false, look = null, drums = {places: []}, standing = [new Map(), new Map()];
 
  async function keepAwake() {
   try {
@@ -183,7 +198,12 @@ export function installPids({schedules, positions, network, route, name, kind, o
   if (look === currentLook()) return;
   look = currentLook();
   root.dataset.look = look;
-  for (const {head, body} of panels) { head.innerHTML = boards[look]?.head ?? HEAD; body.replaceChildren(); }
+  for (const panel of panels) {
+   panel.sheet?.remove();
+   panel.head.innerHTML = boards[look]?.head ?? HEAD;
+   panel.body.replaceChildren();
+   panel.sheet = look === 'flap' ? flapSheet(panel.body) : null;
+  }
  }
  function render() {
   const now = Date.now() / 1000, stage = find('.tra-pids-stage');
@@ -196,14 +216,15 @@ export function installPids({schedules, positions, network, route, name, kind, o
   const dot = Math.max(2, Math.floor(face * devicePixelRatio / LED_DOTS)) / devicePixelRatio;
   root.style.setProperty('--dot', dot + 'px');
   const board = boards[look];
-  for (const {direction, body, ticker} of panels) {
-   const rows = departures(schedules(), positions(), station.id, now, direction, distance);
+  for (const {direction, body, ticker, sheet} of panels) {
+   const rows = lingering(departures(schedules(), positions(), station.id, now, direction, distance), standing[direction], now);
    const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * (board?.height ?? 2.3))));
    if (board) {
     const items = rows.slice(0, count).map(describe), lines = Math.min(count, board.most ?? count);
     while (body.children.length > lines) body.lastChild.remove();
     while (body.children.length < lines) body.append(createRow());
     [...body.children].forEach((element, i) => fillBoard(board, element, items[i]));
+    sheet?.refresh();
     if (look === 'led') setTicker(ticker, announcement(items[0]), dot);
     continue;
    }
@@ -241,6 +262,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
  }
  function show(next) {
   station = next;
+  standing = [new Map(), new Map()];
   opener = document.activeElement;
   dress();
   drums = {places: placeDrum(network().lines, name)};

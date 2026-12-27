@@ -1,3 +1,5 @@
+import {setFlap} from './pids-flaps.mjs';
+
 // The three faces of the station board. Each one lays out its own header and rows;
 // pids.mjs decides which trains to show.
 const KEY = 'railway-live:pids-look';
@@ -25,57 +27,7 @@ export function animate(element, frames, options) {
 }
 
 // ---- Split flap ----
-const TURN = 90, LONGEST = 12; // ms per leaf, and most leaves in one go
-function leaf(text, half) {
- const element = document.createElement('i');
- element.className = 'leaf ' + half;
- element.textContent = text;
- element.setAttribute('aria-hidden', 'true');
- return element;
-}
-async function turnLeaf(flap, from, to) {
- const label = flap.firstChild, falling = leaf(from, 'top'), under = leaf(from, 'bottom'), landing = leaf(to, 'bottom');
- label.textContent = to;
- landing.style.visibility = 'hidden';
- flap.append(under, falling, landing);
- try {
-  await falling.animate([{transform: 'rotateX(0)'}, {transform: 'rotateX(-90deg)'}], {duration: TURN / 2, easing: 'ease-in', fill: 'forwards'}).finished;
-  landing.style.visibility = '';
-  await landing.animate([{transform: 'rotateX(90deg)'}, {transform: 'rotateX(0)'}], {duration: TURN / 2, easing: 'ease-out'}).finished;
- } catch { /* The board was closed mid-turn. */ }
- falling.remove(); under.remove(); landing.remove();
-}
-// The leaves a drum passes on its way from one face to the next.
-// `drum` lists the faces in order; a long way round is cut to its last few leaves.
-export function leavesBetween(from, to, drum = []) {
- if (/^\d$/.test(to)) {
-  const start = /^\d$/.test(from) ? Number(from) : -1, leaves = [];
-  for (let n = start; ; ) { n = (n + 1) % 10; leaves.push(String(n)); if (n === Number(to)) return leaves; }
- }
- const faces = drum.includes(to) ? drum : ['', to], end = faces.indexOf(to), leaves = [];
- for (let n = faces.indexOf(from); leaves.at(-1) !== to; ) leaves.push(faces[n = (n + 1) % faces.length]);
- return end < 0 ? [to] : leaves.slice(-LONGEST);
-}
-export function setFlap(flap, text, drum) {
- if (flap.dataset.value === text) return;
- flap.dataset.value = text;
- flap.classList.toggle('squeeze', text.length > 3);
- if (still.matches || !flap.isConnected || document.hidden) { flap.firstChild.textContent = text; return; }
- if (flap.turning) return; // The running turn carries on to the newest value.
- flap.turning = (async () => {
-  // The drums of a real board do not all start at once.
-  await new Promise(done => setTimeout(done, Math.random() * 280));
-  while (flap.firstChild.textContent !== flap.dataset.value) {
-   const target = flap.dataset.value;
-   for (const next of leavesBetween(flap.firstChild.textContent, target, drum)) {
-    if (!flap.isConnected) { flap.firstChild.textContent = flap.dataset.value; break; }
-    if (next !== flap.firstChild.textContent) await turnLeaf(flap, flap.firstChild.textContent, next);
-   }
-  }
-  flap.turning = null;
- })();
-}
-const flap = (name = '') => '<b class="flap ' + name + '" data-value=""><i></i></b>';
+const flap = (name = '') => '<b class="flap ' + name + '"></b>';
 const both = (zh, en) => '<span>' + zh + '<small>' + en + '</small></span>';
 
 const VIAS = ['山線', '海線', '宜蘭', '北迴', '東線', '南迴', '深澳', '平溪', '六家', '內灣', '集集', '沙崙', ''];

@@ -186,17 +186,16 @@ body.tra-pids-open{overflow:hidden}
 [data-look=flap] .tra-pids-row>span{display:flex;gap:.06em;justify-content:center;align-items:center;overflow:visible}
 [data-look=flap] .tra-pids-head>span{flex-direction:column;gap:0;font-size:.6em;line-height:1.25}
 [data-look=flap] .tra-pids-head small,[data-look=led] .tra-pids-head small{display:block;font-size:.8em;font-weight:500}
-.flap{position:relative;display:block;height:1.62em;font-family:"Railway Flap","PingFang TC","Noto Sans TC",sans-serif;font-weight:500;color:#f7ecb4;perspective:6em;background:linear-gradient(#5d3c30,#543429 49%,#3a2219 50%,#5f3e31 51%,#523328)}
+.flap{position:relative;display:block;height:1.62em;overflow:hidden;color:transparent;font-family:"Railway Flap","PingFang TC","Noto Sans TC",sans-serif;font-weight:500;white-space:nowrap}
 .flap.digit{width:.64em;margin:0 .01em}
 .flap.wide{width:100%}
 .tra-pids-row>.remark{gap:.05em}
 .flap.char{flex:1;min-width:0}
-.flap.squeeze>i{width:125%;scale:.8 1;transform-origin:0 50%}
-.flap>i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;white-space:nowrap}
-.flap.wide>i{justify-content:flex-start;padding-left:.12em;transform-origin:0 50%}
-.flap>i:first-child::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1b0e0955}
-.flap>.leaf{background:linear-gradient(#6b4738,#5d3c30 50%,#553529 50%,#5f3e31);backface-visibility:hidden;transform-origin:50% 50%}
-.flap>.leaf.top{clip-path:inset(0 0 50% 0)}.flap>.leaf.bottom{clip-path:inset(50% 0 0 0)}
+[data-look=flap] .tra-pids-panel>div{position:relative}
+.tra-pids-flaps{position:absolute;pointer-events:none}
+#traPids[data-look=flap] .tra-pids-rows{position:relative}
+#traPids[data-look=flap] button.tra-pids-row{animation:none;background:none}
+#traPids[data-look=flap] button.tra-pids-row:active{scale:none;background:#ffffff1f}
 .tra-pids-row em{font-style:normal;font-weight:500;width:.24em;text-align:center;color:#f7ecb4}
 .lamps i{width:.36em;height:.36em;border-radius:50%;background:#7a3a17;box-shadow:inset 0 0 0 .04em #0005}
 .arriving .lamps i,.stopped .lamps i{background:#ff9a2e;box-shadow:0 0 .4em #ff8a1e}
