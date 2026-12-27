@@ -25,7 +25,7 @@ export function animate(element, frames, options) {
 }
 
 // ---- Split flap ----
-const TURN = 90, LONGEST = 9; // ms per leaf, and most leaves in one go
+const TURN = 90, LONGEST = 12; // ms per leaf, and most leaves in one go
 function leaf(text, half) {
  const element = document.createElement('i');
  element.className = 'leaf ' + half;
@@ -79,19 +79,42 @@ const flap = (name = '') => '<b class="flap ' + name + '" data-value=""><i></i><
 const both = (zh, en) => '<span>' + zh + '<small>' + en + '</small></span>';
 
 const VIAS = ['', '山線', '海線', '北迴線', '東線', '南迴線', '宜蘭線', '內灣線', '六家線', '集集線', '沙崙線', '平溪線', '深澳線'];
-const TYPES = ['', '區間車', '區間快', '莒光', '復興', '自強', '新自強', '太魯閣', '普悠瑪', '環島之星'];
-const REMARKS = ['', '準點', '進站中', '停靠中', '不載客'];
+const TYPES = ['新自強', '普悠瑪', '太魯閣', '自強', '柴自強', '莒光', '復興', '區間快', '區間車', '普快', '環島之星', '專車', ''];
+// The remark is five single leaves: 準 and 㸃, or 晚, up to three figures and 分.
+const ONE_TO_NINE = [...'123456789'];
+const FIRST = ['準', ...ONE_TO_NINE, '晚', '不', ''], LAST = ['㸃', ...ONE_TO_NINE, '分', '客', ''];
+export function remarkLeaves(item) {
+ if (!item) return ['', '', '', '', ''];
+ if (item.state === 'closed') return ['不', '', '載', '', '客'];
+ if (!(item.late > 0)) return ['準', '', '', '', '㸃'];
+ return ['晚', ...String(Math.min(item.late, 999)).padStart(3).split('').map(c => c.trim()), '分'];
+}
+// Every station has a leaf: the western main line by the mountain, the coastal line, the
+// east coast from Badu, the southern link from Pingtung, then the branches.
+export function placeDrum(lines, name) {
+ const until = (ids, id) => ids.slice(0, ids.indexOf(id) + 1), from = (ids, id) => ids.slice(ids.indexOf(id));
+ const east = [...lines.east].reverse();
+ const ids = [...lines.west, ...lines.mountain, ...until(lines.south, '5000'), ...lines.coastal,
+  ...until(east, '7130'), ...lines.suao, ...from(east, '7130'), ...from(lines.south, '5000'), ...lines.southlink,
+  ...lines.pingxi, ...lines.neiwan, ...lines.jiji, ...lines.shalun, ...lines.liujia, ...lines.shenao];
+ // Fangye (5170) handles no passengers.
+ const names = ids.filter(id => !id.startsWith('X-') && id !== '5170').map(name);
+ // Two stations still to open already have their places.
+ names.splice(names.indexOf('臺南') + 1, 0, '林森', '南臺南');
+ return [...new Set(names), ''];
+}
 const flapBoard = {
  head: '<span></span>' + both('開往', 'DESTINATION') + both('車次', 'TRAIN NO.') + both('經由', 'VIA') + both('車種', 'TYPE') + both('開車時刻', 'DEPT. TIME') + both('備註', 'REMARKS'),
  cells: '<span class="lamps"><i></i><i></i></span><span>' + flap('wide') + '</span><span>' + flap('digit').repeat(4) + '</span><span>' + flap('wide') + '</span><span>' + flap('wide') + '</span><span>' +
-  flap('digit').repeat(2) + '<em>:</em>' + flap('digit').repeat(2) + '</span><span>' + flap('wide') + '</span>',
+  flap('digit').repeat(2) + '<em>:</em>' + flap('digit').repeat(2) + '</span><span class="remark">' + flap('char').repeat(5) + '</span>',
  height: 2.05, padded: true,
  fill(row, item, drums) {
   const flaps = row.querySelectorAll('.flap'), time = item ? item.time.replace(':', '') : '';
   const via = !item || item.via === '-' ? '' : item.via.endsWith('線') ? item.via : item.via + '線';
   const type = !item ? '' : item.type === '區間' ? '區間車' : item.type;
   [item?.dest ?? '', ...(item?.no ?? '').padStart(4).slice(-4).split('').map(c => c.trim()), via, type,
-   ...(time || '    ').split('').map(c => c.trim()), item?.status ?? ''].forEach((text, i) => setFlap(flaps[i], text, i === 0 ? drums.places : i === 5 ? VIAS : i === 6 ? TYPES : i === 11 ? REMARKS : undefined));
+   ...(time || '    ').split('').map(c => c.trim()), ...remarkLeaves(item)].forEach((text, i) =>
+   setFlap(flaps[i], text, {0: drums.places, 5: VIAS, 6: TYPES, 11: FIRST, 15: LAST}[i]));
  },
 };
 

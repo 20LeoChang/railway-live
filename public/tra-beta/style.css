@@ -189,6 +189,9 @@ body.tra-pids-open{overflow:hidden}
 .flap{position:relative;display:block;height:1.62em;font-weight:500;color:#f7ecb4;perspective:6em;background:linear-gradient(#5d3c30,#543429 49%,#3a2219 50%,#5f3e31 51%,#523328)}
 .flap.digit{width:.6em;margin:0 .03em;font:500 1.28em/1 "Railway Flap Digits","Roboto Condensed","Arial Narrow",sans-serif;height:1.27em}
 .flap.wide{width:100%}
+.tra-pids-row>.remark{gap:.05em}
+.flap.char{flex:1;min-width:0}
+.flap.char>i{font-size:.92em}
 .flap>i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;white-space:nowrap}
 .flap.wide>i{justify-content:flex-start;padding-left:.12em;transform-origin:0 50%}
 .flap>i:first-child::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1b0e0955}

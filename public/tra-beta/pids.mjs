@@ -1,5 +1,5 @@
 import {nextCall} from './lateness.mjs';
-import {animate, announcement, boards, currentLook, setTicker} from './pids-looks.mjs';
+import {animate, announcement, boards, currentLook, placeDrum, setTicker} from './pids-looks.mjs';
 import {dateStart} from './routing.mjs';
 
 const NEAR = 1000, SOON = 60; // a train is arriving within both of these, in metres and seconds
@@ -243,7 +243,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   station = next;
   opener = document.activeElement;
   dress();
-  drums = {places: ['', ...new Set([...schedules()].map(schedule => name(schedule.stops.at(-1).id)))]};
+  drums = {places: placeDrum(network().lines, name)};
   title.textContent = station.name + '車站 · 模擬看板';
   find('.tra-pids-clock h1').textContent = station.name + '站最近開行列車時刻表';
   const western = WESTERN.some(line => network().lines[line].includes(station.id));
