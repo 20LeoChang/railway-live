@@ -1,5 +1,6 @@
 import {nextCall} from './lateness.mjs';
 import {animate, announcement, boards, currentLook, placeDrum, setTicker} from './pids-looks.mjs';
+import {flapSheet} from './pids-flaps.mjs';
 import {dateStart} from './routing.mjs';
 
 const NEAR = 1000, SOON = 60; // a train is arriving within both of these, in metres and seconds
@@ -183,7 +184,12 @@ export function installPids({schedules, positions, network, route, name, kind, o
   if (look === currentLook()) return;
   look = currentLook();
   root.dataset.look = look;
-  for (const {head, body} of panels) { head.innerHTML = boards[look]?.head ?? HEAD; body.replaceChildren(); }
+  for (const panel of panels) {
+   panel.sheet?.remove();
+   panel.head.innerHTML = boards[look]?.head ?? HEAD;
+   panel.body.replaceChildren();
+   panel.sheet = look === 'flap' ? flapSheet(panel.body) : null;
+  }
  }
  function render() {
   const now = Date.now() / 1000, stage = find('.tra-pids-stage');
@@ -196,7 +202,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   const dot = Math.max(2, Math.floor(face * devicePixelRatio / LED_DOTS)) / devicePixelRatio;
   root.style.setProperty('--dot', dot + 'px');
   const board = boards[look];
-  for (const {direction, body, ticker} of panels) {
+  for (const {direction, body, ticker, sheet} of panels) {
    const rows = departures(schedules(), positions(), station.id, now, direction, distance);
    const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * (board?.height ?? 2.3))));
    if (board) {
@@ -204,6 +210,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
     while (body.children.length > lines) body.lastChild.remove();
     while (body.children.length < lines) body.append(createRow());
     [...body.children].forEach((element, i) => fillBoard(board, element, items[i]));
+    sheet?.refresh();
     if (look === 'led') setTicker(ticker, announcement(items[0]), dot);
     continue;
    }

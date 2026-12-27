@@ -1,6 +1,6 @@
-# Railway Live 3.0 Beta 27 驗收版
+# Railway Live 3.0 Beta 28 驗收版
 
-網站路徑為 `/?v=3.0beta27`。原有 Beta 2 至 Beta 26 的連結也會載入 Beta 27。正式入口 `/` 仍使用 v2.2.6，舊版臺鐵入口為 `/?v=3.0beta1`。
+網站路徑為 `/?v=3.0beta28`。原有 Beta 2 至 Beta 27 的連結也會載入 Beta 28。正式入口 `/` 仍使用 v2.2.6，舊版臺鐵入口為 `/?v=3.0beta1`。
 
 ## Cloudflare
 
