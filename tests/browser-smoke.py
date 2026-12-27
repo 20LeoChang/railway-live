@@ -66,7 +66,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26']:
+  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -82,8 +82,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26'):
-    assert page.locator('h1 small').inner_text()=='3.0beta26'
+   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27'):
+    assert page.locator('h1 small').inner_text()=='3.0beta27'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -115,7 +115,7 @@ try:
     page.wait_for_selector('[data-nearby] [data-station]')
     assert page.locator('[data-nearby] [data-station]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta26':
+    if beta=='3.0beta27':
      assert not page.locator('#coreArea').is_visible()
      board_open=lambda:page.evaluate("!document.querySelector('#traPids').hidden")
      # A train that has not departed can be searched and opened, from the search page and from a board.
@@ -153,6 +153,16 @@ try:
      assert not page.evaluate(touch,2)
      page.wait_for_function("() => /3999次/.test(document.querySelector('#v1DetailSummary').innerText)")
      page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
+     # The other two faces are chosen in settings, list the same trains and open them too.
+     for look in ('flap','led','modern'):
+      page.locator('[data-page="more"]').click();page.locator('#traPidsLooks label:has([value='+look+'])').click()
+      page.locator('[data-page="station"]').click();page.locator('#traStationSearch').fill('高雄')
+      page.locator('[data-results] [data-kind="tra"]').first.click()
+      assert page.evaluate("[document.querySelector('#traPids').dataset.look,localStorage.getItem('railway-live:pids-look')]")==[look,look]
+      train=page.locator('#traPids button.tra-pids-row:not([disabled])');assert train.count()==1
+      page.wait_for_function("()=>{const t=document.querySelector('#traPids button.tra-pids-row:not([disabled])').textContent.replace(/\\s/g,'');return t.includes('3999')&&t.includes('高雄')}",timeout=8000)
+      train.tap();page.wait_for_function("() => /3999次/.test(document.querySelector('#v1DetailSummary').innerText)")
+      page.locator('#v1Back').click();page.locator('#v1DetailPage').wait_for(state='hidden')
      page.locator('#traStationSearch').fill('板橋')
      page.locator('[data-results] [data-kind="tra"]').first.click()
      board=page.locator('#traPids');row=board.locator('button.tra-pids-row')

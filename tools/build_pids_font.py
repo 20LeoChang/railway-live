@@ -12,7 +12,7 @@ from fontTools.ttLib import TTCollection
 
 BETA = pathlib.Path(__file__).resolve().parent.parent / 'public' / 'tra-beta'
 text = ''.join(s['name'] for s in json.loads((BETA / 'network.json').read_text(encoding='utf-8'))['stations'].values())
-text += ''.join((BETA / f).read_text(encoding='utf-8') for f in ('pids.mjs', 'vehicles.mjs', 'ui-beta2.mjs'))
+text += ''.join((BETA / f).read_text(encoding='utf-8') for f in ('pids.mjs', 'pids-looks.mjs', 'vehicles.mjs', 'ui-beta2.mjs'))
 chars = {ord(c) for c in text if ord(c) > 126} | set(range(32, 127)) | {ord('台')}
 
 font = next(f for f in TTCollection(sys.argv[1]).fonts if f['name'].getDebugName(1).startswith('Noto Sans CJK TC'))

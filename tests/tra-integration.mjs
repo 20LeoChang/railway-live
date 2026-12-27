@@ -9,6 +9,7 @@ import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
 import {nextCall,withLateness} from '../public/tra-beta/lateness.mjs';
 import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
+import {announcement,leavesBetween} from '../public/tra-beta/pids-looks.mjs';
 import {departures,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
@@ -149,6 +150,10 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(withLateness(run,held,now+60).delay,84);
  assert.equal(withLateness(run,{...train,delayKnown:false},now).delay,15);
  assert.equal(withLateness(undefined,train,now).delay,15);
+ // A digit drum only turns forwards; a word passes a blank leaf.
+ assert.deepEqual(leavesBetween('8','1'),['9','0','1']);assert.deepEqual(leavesBetween('','2'),['0','1','2']);
+ assert.deepEqual(leavesBetween('基隆','七堵'),['','七堵']);assert.deepEqual(leavesBetween('','七堵'),['七堵']);assert.deepEqual(leavesBetween('5',''),['']);
+ assert.equal(announcement({no:'447',type:'普悠瑪',dest:'樹林',state:'later',late:0,calls:['板橋','樹林']}),'447次 普悠瑪 往樹林　沿途停靠：板橋、樹林');
  // Round the island, back at the origin: calls already made are gone from the board.
  const loop={day,no:'1',direction:1,name:'環島',stops:[stop('1000',22920,22920),stop('1080',24600,24780),stop('7000',60000,60300),stop('1000',72000,72000)]};
  const home={key:day+':1',from:'7000',to:'7010',next:'1000',delay:9,eta:base/1000+72000+540,speed:60};
