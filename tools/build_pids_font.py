@@ -40,16 +40,25 @@ def save(font, name, unicodes):
     print(name, out.stat().st_size, 'bytes', len(font.getBestCmap()), 'characters')
 
 
-def condense(path, factor):
-    """The lettering on the flaps is narrower than any Noto width."""
+def condense(path, factor, figures):
+    """The lettering on the flaps is narrower than any Noto width, and its figures are as tall
+    as the characters beside them."""
     font = TTFont(path)
     glyphs, metrics = font.getGlyphSet(), font['hmtx']
     top = font['CFF '].cff.topDictIndex[0]
     drawn = {}
+    box = top.CharStrings[font.getBestCmap()[ord('區')]].calcBounds(glyphs)
+    sources, scale = figures.getGlyphSet(), (box[3] - box[1]) / figures['OS/2'].sCapHeight
+    tall = {font.getBestCmap()[ord(c)]: figures.getBestCmap()[ord(c)] for c in '0123456789'}
     for name in font.getGlyphOrder():
-        width = round(metrics[name][0] * factor)
-        pen = T2CharStringPen(width, glyphs)
-        glyphs[name].draw(TransformPen(pen, (factor, 0, 0, 1, 0, 0)))
+        if name in tall:
+            width = round(sources[tall[name]].width * scale * .92)
+            pen = T2CharStringPen(width, sources)
+            sources[tall[name]].draw(TransformPen(pen, (scale * .92, 0, 0, scale, 0, box[1])))
+        else:
+            width = round(metrics[name][0] * factor)
+            pen = T2CharStringPen(width, glyphs)
+            glyphs[name].draw(TransformPen(pen, (factor, 0, 0, 1, 0, 0)))
         private = top.FDArray[top.FDSelect[font.getGlyphID(name)]].Private if hasattr(top, 'FDArray') else top.Private
         drawn[name] = (pen.getCharString(private=private, globalSubrs=top.GlobalSubrs), width)
     for name, (outline, width) in drawn.items():
@@ -64,6 +73,7 @@ def condense(path, factor):
 
 save(noto('Bold'), 'pids-font.woff2', chars)
 save(noto('Medium'), 'pids-flap.woff2', chars)
-condense(str(BETA / 'vendor' / 'pids-flap.woff2'), .86)
-save(instantiateVariableFont(TTFont(installed('Roboto[wdth,wght].ttf')), {'wdth': 75, 'wght': 500}), 'pids-flap-digits.woff2', set(range(32, 127)))
+figures = instantiateVariableFont(TTFont(installed('Roboto[wdth,wght].ttf')), {'wdth': 75, 'wght': 500})
+condense(str(BETA / 'vendor' / 'pids-flap.woff2'), .86, figures)
+save(figures, 'pids-flap-digits.woff2', set(range(32, 127)))
 save(TTFont(installed('unifont.otf')), 'pids-led.woff2', chars)

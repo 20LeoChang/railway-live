@@ -180,18 +180,18 @@ body.tra-pids-open{overflow:hidden}
 [data-look=flap] .tra-pids-panel h2 small{font-size:.9em}
 [data-look=flap] .tra-pids-head{border:.09em solid #e6d23c;border-bottom-width:.07em}
 [data-look=flap] .tra-pids-rows{border:.09em solid #e6d23c;border-top:0;display:grid;grid-auto-rows:minmax(0,1fr)}
-#traPids[data-look=flap] .tra-pids-row{grid-template-columns:1em 3.35em 2.75em 2.6em 3.05em 3.2em minmax(3.1em,1fr);column-gap:.22em;height:auto;padding:0 .25em;background:#4b2a1f;color:#fdf6dc;border-bottom:.07em solid #e6d23c}
+#traPids[data-look=flap] .tra-pids-row{grid-template-columns:1em 3em 2.85em 2.05em 2.9em 3.05em minmax(4em,1fr);column-gap:.22em;height:auto;padding:0 .25em;background:#4b2a1f;color:#fdf6dc;border-bottom:.07em solid #e6d23c}
 #traPids[data-look=flap] .tra-pids-row:last-child{border-bottom:0}
 #traPids[data-look=flap] .tra-pids-head{height:2em;color:#f4ead2}
 [data-look=flap] .tra-pids-row>span{display:flex;gap:.06em;justify-content:center;align-items:center;overflow:visible}
 [data-look=flap] .tra-pids-head>span{flex-direction:column;gap:0;font-size:.6em;line-height:1.25}
 [data-look=flap] .tra-pids-head small,[data-look=led] .tra-pids-head small{display:block;font-size:.8em;font-weight:500}
-.flap{position:relative;display:block;height:1.62em;font-weight:500;color:#f7ecb4;perspective:6em;background:linear-gradient(#5d3c30,#543429 49%,#3a2219 50%,#5f3e31 51%,#523328)}
-.flap.digit{width:.6em;margin:0 .03em;font:500 1.28em/1 "Railway Flap Digits","Roboto Condensed","Arial Narrow",sans-serif;height:1.27em}
+.flap{position:relative;display:block;height:1.62em;font-family:"Railway Flap","PingFang TC","Noto Sans TC",sans-serif;font-weight:500;color:#f7ecb4;perspective:6em;background:linear-gradient(#5d3c30,#543429 49%,#3a2219 50%,#5f3e31 51%,#523328)}
+.flap.digit{width:.64em;margin:0 .01em}
 .flap.wide{width:100%}
 .tra-pids-row>.remark{gap:.05em}
 .flap.char{flex:1;min-width:0}
-.flap.char>i{font-size:.92em}
+.flap.squeeze>i{width:125%;scale:.8 1;transform-origin:0 50%}
 .flap>i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;white-space:nowrap}
 .flap.wide>i{justify-content:flex-start;padding-left:.12em;transform-origin:0 50%}
 .flap>i:first-child::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1b0e0955}

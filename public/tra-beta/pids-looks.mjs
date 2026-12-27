@@ -78,7 +78,7 @@ export function setFlap(flap, text, drum) {
 const flap = (name = '') => '<b class="flap ' + name + '" data-value=""><i></i></b>';
 const both = (zh, en) => '<span>' + zh + '<small>' + en + '</small></span>';
 
-const VIAS = ['', '山線', '海線', '北迴線', '東線', '南迴線', '宜蘭線', '內灣線', '六家線', '集集線', '沙崙線', '平溪線', '深澳線'];
+const VIAS = ['山線', '海線', '宜蘭', '北迴', '東線', '南迴', '深澳', '平溪', '六家', '內灣', '集集', '沙崙', ''];
 const TYPES = ['新自強', '普悠瑪', '太魯閣', '自強', '柴自強', '莒光', '復興', '區間快', '區間車', '普快', '環島之星', '專車', ''];
 // The remark is five single leaves: 準 and 㸃, or 晚, up to three figures and 分.
 const ONE_TO_NINE = [...'123456789'];
@@ -110,7 +110,7 @@ const flapBoard = {
  height: 2.05, padded: true,
  fill(row, item, drums) {
   const flaps = row.querySelectorAll('.flap'), time = item ? item.time.replace(':', '') : '';
-  const via = !item || item.via === '-' ? '' : item.via.endsWith('線') ? item.via : item.via + '線';
+  const via = !item || item.via === '-' ? '' : /^[山海]$/.test(item.via) ? item.via + '線' : item.via;
   const type = !item ? '' : item.type === '區間' ? '區間車' : item.type;
   [item?.dest ?? '', ...(item?.no ?? '').padStart(4).slice(-4).split('').map(c => c.trim()), via, type,
    ...(time || '    ').split('').map(c => c.trim()), ...remarkLeaves(item)].forEach((text, i) =>
