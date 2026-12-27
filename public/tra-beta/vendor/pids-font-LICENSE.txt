@@ -1,4 +1,8 @@
-pids-font.woff2 is a subset of Noto Sans CJK TC Bold.
+pids-font.woff2 and pids-flap.woff2 are subsets of Noto Sans CJK TC Bold and Medium.
+pids-flap-digits.woff2 is a subset of Roboto Condensed Medium, Copyright 2011 The Roboto Project Authors.
+pids-led.woff2 is a subset of GNU Unifont, Copyright (c) 1998-2023 Roman Czyborra, Paul Hardy, Qianqian Fang and others,
+used here under the SIL Open Font License 1.1 (it is also offered under the GPL 2+ with the font embedding exception).
+The licence below applies to all four.
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

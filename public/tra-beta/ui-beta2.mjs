@@ -4,6 +4,7 @@ import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
 import {installPids} from './pids.mjs';
+import {LOOKS,chooseLook,currentLook} from './pids-looks.mjs';
 import {withLateness} from './lateness.mjs';
 import {placeText,rowProgress,trainLeg} from './leg.mjs';
 import {installStations} from './stations.mjs';
@@ -73,6 +74,12 @@ export async function install(bridge){
   const link=document.createElement('a');link.href=url;link.download='tra-positions.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
+ const looks=document.createElement('fieldset');
+ looks.id='traPidsLooks';
+ looks.innerHTML='<legend>車站看板樣式</legend>'+LOOKS.map(({id,name:title,note})=>'<label><input type="radio" name="pids-look" value="'+id+'"'+(id===currentLook()?' checked':'')+
+  '><i class="look-'+id+'" aria-hidden="true"><b>'+(id==='flap'?'<u>1</u><u>2</u><u>9</u>':'129')+'</b><b>'+(id==='flap'?'<u>臺北</u>':'臺北')+'</b></i><strong>'+title+'</strong><small>'+note+'</small></label>').join('');
+ looks.onchange=event=>chooseLook(event.target.value);
+ bridge.more?.querySelector('h2')?.after(looks);
  const stations=installStations(bridge,{
   esc,network:()=>network,schedules:()=>schedules.values(),positions:()=>positions,name:id=>name(id),openTRA:station=>pids.show(station),
  });

@@ -1,4 +1,5 @@
 import {nextCall} from './lateness.mjs';
+import {animate, announcement, boards, currentLook, placeDrum, setTicker} from './pids-looks.mjs';
 import {dateStart} from './routing.mjs';
 
 const NEAR = 1000, SOON = 60; // a train is arriving within both of these, in metres and seconds
@@ -70,11 +71,14 @@ const SEGMENTS = {a: 'M3 1h8l-2 2H5z', b: 'M12 2v8l-2-1V4z', c: 'M12 12v8l-2-2v-
 const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 const digit = value => '<svg viewBox="0 0 14 22" aria-hidden="true">' + [...DIGITS[value]].map(s => '<path d="' + SEGMENTS[s] + '"/>').join('') + '</svg>';
 
+const LED_DOTS = 282; // the sign's width, lamps and side plate together
 const COLUMNS = ['時間', '開往', '車次', '車種', '經由', '狀態'];
 // Compass names only make sense along the western main line.
 const WESTERN = ['west', 'mountain', 'coastal', 'south', 'chengzhui'];
 const panel = side => '<section class="tra-pids-panel ' + side + '"><div><h2></h2><div class="tra-pids-row tra-pids-head">' +
- COLUMNS.map(text => '<span>' + text + '</span>').join('') + '</div><div class="tra-pids-rows"></div></div></section>';
+ '</div><div class="tra-pids-rows"></div><div class="tra-pids-ticker"><div><span></span></div></div>' +
+ '<aside><strong></strong><small>現在時刻 Clock</small><time></time></aside></div></section>';
+const HEAD = COLUMNS.map(text => '<span>' + text + '</span>').join('');
 const analog = () => '<svg class="tra-pids-analog" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48"/>' +
  Array.from({length: 12}, (_, i) => {
   const angle = (i + 1) * Math.PI / 6;
@@ -89,14 +93,15 @@ export function installPids({schedules, positions, network, route, name, kind, o
  root.setAttribute('aria-modal', 'true');
  root.setAttribute('aria-label', '模擬車站看板');
  root.innerHTML = '<div class="tra-pids-stage"><header><b></b><button type="button" class="tra-pids-turn">轉為橫式</button><button type="button" class="tra-pids-close" aria-label="關閉看板">✕</button></header>' +
-  '<div class="tra-pids-screen">' + panel('up') + '<div class="tra-pids-clock">' + analog() + '<div><p></p><time></time></div></div>' + panel('down') + '</div></div>';
+  '<div class="tra-pids-screen">' + panel('up') + '<div class="tra-pids-clock">' + analog() + '<div><p></p><time></time></div><h1></h1></div>' + panel('down') + '</div></div>';
  document.body.append(root);
  const find = selector => root.querySelector(selector);
- const title = find('header b'), time = find('time'), date = find('.tra-pids-clock p'), turn = find('.tra-pids-turn');
+ const title = find('header b'), times = [...root.querySelectorAll('time')], date = find('.tra-pids-clock p'), turn = find('.tra-pids-turn');
  // Even-numbered trains run clockwise (direction 0), which is northbound in the west.
  const panels = [find('.up'), find('.down')].map((element, direction) =>
-  ({direction, heading: element.querySelector('h2'), body: element.querySelector('.tra-pids-rows')}));
- let station = null, timer = null, lock = null, opener = null, turned = false;
+  ({direction, heading: element.querySelector('h2'), head: element.querySelector('.tra-pids-head'), body: element.querySelector('.tra-pids-rows'),
+   ticker: element.querySelector('.tra-pids-ticker'), side: element.querySelector('aside strong')}));
+ let station = null, timer = null, lock = null, opener = null, turned = false, look = null, drums = {places: []};
 
  async function keepAwake() {
   try {
@@ -120,8 +125,8 @@ export function installPids({schedules, positions, network, route, name, kind, o
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'tra-pids-row';
-  button.innerHTML = '<span></span>'.repeat(COLUMNS.length);
-  const choose = key => { close(); open(key); };
+  button.innerHTML = boards[look]?.cells ?? '<span></span>'.repeat(COLUMNS.length);
+  const choose = key => { if (!key) return; close(); open(key); };
   button.onclick = () => choose(button.dataset.key);
   // Safari may drop the click it derives from a tap while the board is updating, so a tap
   // is handled when the finger lifts. Cancelling it stops a late click reaching the page below.
@@ -139,10 +144,6 @@ export function installPids({schedules, positions, network, route, name, kind, o
    choose(start.key);
   });
   return button;
- }
- const still = matchMedia('(prefers-reduced-motion: reduce)');
- function animate(element, frames, duration) {
-  if (!still.matches) element.animate(frames, {duration, easing: 'cubic-bezier(.2,.7,.2,1)'});
  }
  // Returns whether text that was already showing has changed.
  function put(element, text) {
@@ -163,7 +164,26 @@ export function installPids({schedules, positions, network, route, name, kind, o
   put(cells[2], schedule.no);
   put(cells[3], label.name + (/^(自強|莒光|復興)$/.test(label.name) ? '號' : ''));
   put(cells[4], via(row));
-  if (put(cells[5], statusText(row)) && sameTrain) animate(cells[5], [{opacity: 0, transform: 'translateY(60%)'}, {opacity: 1, transform: 'none'}], 350);
+  if (put(cells[5], statusText(row)) && sameTrain) animate(cells[5], [{opacity: 0, transform: 'translateY(60%)'}, {opacity: 1, transform: 'none'}], {duration: 350});
+ }
+ // What the split-flap and LED boards write for a train.
+ function describe(row) {
+  const {schedule} = row, stops = schedule.stops;
+  return {key: row.key, no: schedule.no, dest: name(stops.at(-1).id), type: kind(row).name, via: via(row), time: hhmm(row.planned),
+   status: statusText(row), state: row.terminates ? 'closed' : row.state, late: row.delay,
+   calls: stops.slice(stops.indexOf(row.stop) + 1).map(stop => name(stop.id))};
+ }
+ function fillBoard(board, button, item) {
+  button.dataset.key = item?.key ?? '';
+  button.disabled = !item;
+  button.className = 'tra-pids-row ' + (!item ? 'blank' : item.state === 'later' && item.late > 0 ? 'late' : item.state);
+  board.fill(button, item, drums);
+ }
+ function dress() {
+  if (look === currentLook()) return;
+  look = currentLook();
+  root.dataset.look = look;
+  for (const {head, body} of panels) { head.innerHTML = boards[look]?.head ?? HEAD; body.replaceChildren(); }
  }
  function render() {
   const now = Date.now() / 1000, stage = find('.tra-pids-stage');
@@ -171,9 +191,22 @@ export function installPids({schedules, positions, network, route, name, kind, o
   const width = turned ? innerHeight : innerWidth, height = turned ? innerWidth : innerHeight;
   stage.classList.toggle('turned', turned);
   stage.classList.toggle('wide', width > height);
-  for (const {direction, body} of panels) {
+  // Whole device pixels keep the LED dots even.
+  const face = look === 'led' ? panels[0].body.closest('section').clientWidth : 0;
+  const dot = Math.max(2, Math.floor(face * devicePixelRatio / LED_DOTS)) / devicePixelRatio;
+  root.style.setProperty('--dot', dot + 'px');
+  const board = boards[look];
+  for (const {direction, body, ticker} of panels) {
    const rows = departures(schedules(), positions(), station.id, now, direction, distance);
-   const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * 2.3)));
+   const count = Math.max(1, Math.floor(body.clientHeight / (parseFloat(getComputedStyle(body).fontSize) * (board?.height ?? 2.3))));
+   if (board) {
+    const items = rows.slice(0, count).map(describe), lines = Math.min(count, board.most ?? count);
+    while (body.children.length > lines) body.lastChild.remove();
+    while (body.children.length < lines) body.append(createRow());
+    [...body.children].forEach((element, i) => fillBoard(board, element, items[i]));
+    if (look === 'led') setTicker(ticker, announcement(items[0]), dot);
+    continue;
+   }
    const shown = rows.slice(0, count);
    const previous = [...body.children].map(element => element.dataset.key);
    body.querySelector('.tra-pids-empty')?.remove();
@@ -182,14 +215,16 @@ export function installPids({schedules, positions, network, route, name, kind, o
    // When the first train leaves, the rest roll up one line, as on the real board.
    const rolled = shown.length && body.children[0].dataset.key && body.children[0].dataset.key !== shown[0].key && previous[1] === shown[0].key;
    shown.forEach((row, i) => fill(body.children[i], row));
-   if (rolled) for (const element of body.children) animate(element, [{transform: 'translateY(100%)'}, {transform: 'none'}], 500);
+   if (rolled) for (const element of body.children) animate(element, [{transform: 'translateY(100%)'}, {transform: 'none'}], {duration: 500});
    if (!shown.length) body.innerHTML = '<p class="tra-pids-empty">目前沒有可顯示的列車</p>';
   }
   const at = hhmm(now), [hour, minute] = at.split(':').map(Number);
-  if (time.dateTime !== at) {
-   time.dateTime = at;
-   time.setAttribute('aria-label', at);
-   time.innerHTML = digit(at[0]) + digit(at[1]) + '<i>:</i>' + digit(at[3]) + digit(at[4]);
+  if (times[0].dateTime !== at) {
+   for (const time of times) {
+    time.dateTime = at;
+    time.setAttribute('aria-label', at);
+    time.innerHTML = digit(at[0]) + digit(at[1]) + '<i>:</i>' + digit(at[3]) + digit(at[4]);
+   }
    put(date, new Date(now * 1000 + 28800000).toISOString().slice(0, 10).replaceAll('-', ' / '));
    find('.hour').setAttribute('transform', 'rotate(' + (hour % 12 * 30 + minute / 2) + ')');
    find('.minute').setAttribute('transform', 'rotate(' + minute * 6 + ')');
@@ -207,11 +242,15 @@ export function installPids({schedules, positions, network, route, name, kind, o
  function show(next) {
   station = next;
   opener = document.activeElement;
+  dress();
+  drums = {places: placeDrum(network().lines, name)};
   title.textContent = station.name + '車站 · 模擬看板';
+  find('.tra-pids-clock h1').textContent = station.name + '站最近開行列車時刻表';
   const western = WESTERN.some(line => network().lines[line].includes(station.id));
-  panels.forEach(({direction, heading}) => {
+  panels.forEach(({direction, heading, side}) => {
    heading.innerHTML = western ? ['北上 <small>Northbound</small>', '南下 <small>Southbound</small>'][direction]
     : ['順行 <small>Clockwise</small>', '逆行 <small>Counterclockwise</small>'][direction];
+   side.innerHTML = heading.innerHTML;
   });
   root.hidden = false;
   document.body.classList.add('tra-pids-open');
@@ -221,7 +260,7 @@ export function installPids({schedules, positions, network, route, name, kind, o
   find('.tra-pids-close').focus();
   keepAwake();
  }
- turn.onclick = () => { turned = !turned; turn.textContent = turned ? '轉為直式' : '轉為橫式'; render(); render(); animate(find('.tra-pids-screen'), [{opacity: 0}, {opacity: 1}], 350); };
+ turn.onclick = () => { turned = !turned; turn.textContent = turned ? '轉為直式' : '轉為橫式'; render(); render(); animate(find('.tra-pids-screen'), [{opacity: 0}, {opacity: 1}], {duration: 350}); };
  find('.tra-pids-close').onclick = close;
  document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
  // Safari on iPhone shows :active styles only when the page listens for touches.

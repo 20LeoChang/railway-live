@@ -161,3 +161,86 @@ body.tra-pids-open{overflow:hidden}
 .tra-leg i b{position:absolute;top:50%;left:var(--at,0%);width:15px;height:15px;box-sizing:border-box;margin:-7.5px;border:3px solid #fff;border-radius:50%;background:var(--leg);box-shadow:0 0 0 1px #0003}
 .tra-mini-foot span b{font-size:16px}
 .tra-mini-foot small{margin-left:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+/* Station board faces: split flap and platform LED */
+@font-face{font-family:"Railway Flap";src:url(vendor/pids-flap.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Railway Flap Digits";src:url(vendor/pids-flap-digits.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Railway LED";src:url(vendor/pids-led.woff2) format("woff2");font-weight:400;font-display:swap}
+#traPids aside,.tra-pids-ticker,.tra-pids-clock h1{display:none}
+#traPids[data-look=flap]{background:#2a1710;color:#f4ead2;font-family:"Railway Flap Digits","Railway Flap","PingFang TC","Noto Sans TC",sans-serif;font-weight:500}
+[data-look=flap] .tra-pids-screen,#traPids[data-look=flap] :is(h1,h2,b){font-weight:500}
+#traPids[data-look=flap] header button,#traPids[data-look=led] header button{border-color:#ffffff55}
+[data-look=flap] .tra-pids-screen{background:#4b2a1f;border:1px solid #6b4233;border-radius:3px;padding:8px;gap:8px}
+[data-look=flap] .tra-pids-clock{order:-1;flex:none;flex-direction:column;gap:6px;min-width:0}
+[data-look=flap] .tra-pids-analog,[data-look=flap] .tra-pids-clock p{display:none}
+[data-look=flap] .tra-pids-clock time{padding:4px 12px;background:#111;border:4px solid #cfccc4;border-radius:2px;color:#fffef2}
+[data-look=flap] .tra-pids-clock time svg{height:24px}[data-look=flap] .tra-pids-clock time i{font-size:19px}
+[data-look=flap] .tra-pids-clock h1{display:block;margin:0;font-size:clamp(15px,2.4vmin,30px);letter-spacing:.3em;text-indent:.3em;color:#fff;white-space:nowrap}
+[data-look=flap] .tra-pids-panel>div{font-size:clamp(8px,4.6cqw,44px)}
+[data-look=flap] .tra-pids-panel h2,[data-look=flap] .tra-pids-panel.down h2{flex:none;border:0;padding:0 .2em;color:#f0e14a;text-align:center}
+[data-look=flap] .tra-pids-panel h2 small{font-size:.9em}
+[data-look=flap] .tra-pids-head{border:.09em solid #e6d23c;border-bottom-width:.07em}
+[data-look=flap] .tra-pids-rows{border:.09em solid #e6d23c;border-top:0;display:grid;grid-auto-rows:minmax(0,1fr)}
+#traPids[data-look=flap] .tra-pids-row{grid-template-columns:1em 3em 2.85em 2.05em 2.9em 3.05em minmax(4em,1fr);column-gap:.22em;height:auto;padding:0 .25em;background:#4b2a1f;color:#fdf6dc;border-bottom:.07em solid #e6d23c}
+#traPids[data-look=flap] .tra-pids-row:last-child{border-bottom:0}
+#traPids[data-look=flap] .tra-pids-head{height:2em;color:#f4ead2}
+[data-look=flap] .tra-pids-row>span{display:flex;gap:.06em;justify-content:center;align-items:center;overflow:visible}
+[data-look=flap] .tra-pids-head>span{flex-direction:column;gap:0;font-size:.6em;line-height:1.25}
+[data-look=flap] .tra-pids-head small,[data-look=led] .tra-pids-head small{display:block;font-size:.8em;font-weight:500}
+.flap{position:relative;display:block;height:1.62em;font-family:"Railway Flap","PingFang TC","Noto Sans TC",sans-serif;font-weight:500;color:#f7ecb4;perspective:6em;background:linear-gradient(#5d3c30,#543429 49%,#3a2219 50%,#5f3e31 51%,#523328)}
+.flap.digit{width:.64em;margin:0 .01em}
+.flap.wide{width:100%}
+.tra-pids-row>.remark{gap:.05em}
+.flap.char{flex:1;min-width:0}
+.flap.squeeze>i{width:125%;scale:.8 1;transform-origin:0 50%}
+.flap>i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;white-space:nowrap}
+.flap.wide>i{justify-content:flex-start;padding-left:.12em;transform-origin:0 50%}
+.flap>i:first-child::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1b0e0955}
+.flap>.leaf{background:linear-gradient(#6b4738,#5d3c30 50%,#553529 50%,#5f3e31);backface-visibility:hidden;transform-origin:50% 50%}
+.flap>.leaf.top{clip-path:inset(0 0 50% 0)}.flap>.leaf.bottom{clip-path:inset(50% 0 0 0)}
+.tra-pids-row em{font-style:normal;font-weight:500;width:.24em;text-align:center;color:#f7ecb4}
+.lamps i{width:.36em;height:.36em;border-radius:50%;background:#7a3a17;box-shadow:inset 0 0 0 .04em #0005}
+.arriving .lamps i,.stopped .lamps i{background:#ff9a2e;box-shadow:0 0 .4em #ff8a1e}
+.arriving .lamps i{animation:tra-pids-blink .8s steps(1) infinite}.arriving .lamps i:last-child{animation-delay:-.4s}
+#traPids[data-look=flap] .tra-pids-row.arriving>span:nth-child(6){animation:none;color:inherit}
+#traPids[data-look=flap] .tra-pids-row>span:nth-child(6){color:inherit}
+[data-look=flap] .wide .tra-pids-screen{display:grid;grid-template:"clock clock" auto "down up" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}
+[data-look=flap] .wide .tra-pids-clock{grid-area:clock;width:auto}
+[data-look=flap] .wide .up{grid-area:up}[data-look=flap] .wide .down{grid-area:down}
+#traPids[data-look=led]{background:#23262b}
+[data-look=led] .tra-pids-clock,[data-look=led] .tra-pids-panel h2{display:none}
+[data-look=led] .tra-pids-screen{gap:14px;justify-content:center}
+[data-look=led] .tra-pids-panel{flex:0 1 auto}
+[data-look=led] .tra-pids-panel>div{--d:var(--dot);width:calc(var(--d)*282);height:auto;margin:0 auto;box-sizing:border-box;display:grid;grid-template-columns:calc(var(--d)*204) 1fr;column-gap:calc(var(--d)*4);padding:calc(var(--d)*6) calc(var(--d)*5) calc(var(--d)*8);font-size:calc(var(--d)*16);background:linear-gradient(#f3f0e6,#d9d5c8);color:#1b1b1b;border-radius:.2em;box-shadow:0 .3em 1em #000a,inset 0 0 0 .06em #fff8}
+[data-look=led] .tra-pids-panel>div>*{grid-column:1}
+#traPids[data-look=led] .tra-pids-row{grid-template-columns:calc(var(--d)*32) calc(var(--d)*64) calc(var(--d)*40) calc(var(--d)*56);column-gap:calc(var(--d)*3);height:calc(var(--d)*20);padding:0 calc(var(--d)*1.5);color:#ff4a5e}
+#traPids[data-look=led] .tra-pids-rows .tra-pids-row,.tra-pids-ticker{background:radial-gradient(circle,#3a2b26 42%,#0000 50%) 0 0/var(--dot) var(--dot),#0b0a0a}
+#traPids[data-look=led] .tra-pids-row:nth-child(even):not(.tra-pids-head){color:#c4ff3a}
+#traPids[data-look=led] .tra-pids-head{height:calc(var(--d)*28);background:none;color:#1b1b1b}
+[data-look=led] .tra-pids-head>span{font-size:.68em;line-height:1.15;text-align:left!important}
+[data-look=led] .tra-pids-head small{font-size:.66em;letter-spacing:-.01em}
+[data-look=led] .tra-pids-rows{flex:none;height:calc(var(--d)*43);display:grid;gap:calc(var(--d)*3)}
+[data-look=led] .tra-pids-rows .tra-pids-row>span{height:calc(var(--d)*16);text-align:left!important;color:inherit!important}
+[data-look=led] .tra-pids-rows .tra-pids-row>span,.tra-pids-ticker>div{overflow:hidden;font:400 calc(var(--dot)*16)/1 "Railway LED",monospace;letter-spacing:0;-webkit-font-smoothing:none;-webkit-mask:radial-gradient(circle,#000 62%,#0000 76%) 0 0/var(--dot) var(--dot);mask:radial-gradient(circle,#000 62%,#0000 76%) 0 0/var(--dot) var(--dot)}
+[data-look=led] .tra-pids-row.arriving>span:nth-child(4){animation:tra-pids-blink 1s steps(1) infinite}
+[data-look=led] .tra-pids-ticker{display:block;margin-top:calc(var(--d)*3);height:calc(var(--d)*20);box-sizing:border-box;padding:calc(var(--d)*2) 0;color:#ff4a5e;white-space:pre}
+.tra-pids-ticker span{display:inline-block}
+#traPids[data-look=led] aside{grid-column:2;grid-row:1/span 4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.15em}
+[data-look=led] aside strong{font-size:1.5em;line-height:1.1}[data-look=led] aside strong small{display:block;font-size:.42em}
+[data-look=led] aside>small{margin-top:.5em;font-size:.55em}
+[data-look=led] aside time{display:flex;align-items:center;gap:0;padding:.22em .3em;background:#101010;color:#f4f4f4}
+[data-look=led] aside time svg{height:1.15em;fill:currentColor}[data-look=led] aside time i{padding:0 .06em;font-style:normal}
+[data-look=led] .wide .tra-pids-screen{align-items:center}[data-look=led] .wide .tra-pids-panel{flex:1 1 0}
+@media(prefers-reduced-motion:reduce){.arriving .lamps i,[data-look=led] .tra-pids-row.arriving>span:nth-child(4){animation:none}.tra-pids-ticker{text-overflow:ellipsis}}
+#traPidsLooks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px;padding:0;border:0}
+#traPidsLooks legend{margin-bottom:8px;font-weight:700}
+#traPidsLooks label{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border:2px solid var(--border);border-radius:12px;text-align:center;cursor:pointer}
+#traPidsLooks label:has(:checked){border-color:#1f6fb5;background:#1f6fb51a}
+#traPidsLooks label:has(:focus-visible){outline:2px solid #1f6fb5;outline-offset:2px}
+#traPidsLooks input{position:absolute;opacity:0;pointer-events:none}
+#traPidsLooks small{color:var(--muted)}
+#traPidsLooks i{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:40px;margin-bottom:4px;border-radius:7px;font-style:normal;font-size:14px;background:#1d1e22;color:#fff;border-top:3px solid #2b62d9;box-sizing:border-box}
+#traPidsLooks .look-flap{font-family:"Railway Flap Digits","Railway Flap",sans-serif;background:#4b2a1f;border:1px solid #e6d23c;color:#fdf6dc}
+#traPidsLooks u{display:inline-block;margin:0 .5px;padding:0 2px;text-decoration:none;background:linear-gradient(#6d4a3c 0 48%,#1b0e09 48% 53%,#5d3c30 53%)}
+#traPidsLooks .look-led{background:radial-gradient(circle,#2a2320 38%,#0000 44%) 0 0/3px 3px,#0b0a0a;border:3px solid #e9e6dc;color:#ff4257}
+#traPidsLooks .look-led b{font:400 16px/1 "Railway LED",monospace}
+#traPidsLooks .look-led b:last-child{color:#b9f53c}
