@@ -75,7 +75,7 @@ export function modelsFor(schedule,type=schedule.type){
  if((String(type)==='1150'||/普快/.test(schedule.name))&&['5120','6000'].every(id=>schedule.stops?.some(stop=>stop.id===id)))return ['R100_藍皮'];
  return candidates(type,schedule.no,schedule.name);
 }
-const displayNames={'R100_藍皮':'R100＋藍皮客車',DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
+const displayNames={'R100_藍皮':'R100',DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
 // Public name of the train's model; services that may be several models list up to three.
 export function modelLabel(schedule,type=schedule.type){
  const models=modelsFor(schedule,type),names=[...new Set(models.map(model=>displayNames[model]??model))];

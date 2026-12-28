@@ -105,7 +105,7 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  assert.equal(modelLabel(pingxi),'DR1000');
  // Breezy Blue: an R100 and a random four or five coaches.
  const blue={day,no:'5898',type:'1150',name:'普快(專開列車)',stops:minutes([['6000',857],['5210',900],['5120',1059]])};
- assert.deepEqual(modelsFor(blue),['R100_藍皮']);assert.equal(modelLabel(blue),'R100＋藍皮客車');
+ assert.deepEqual(modelsFor(blue),['R100_藍皮']);assert.equal(modelLabel(blue),'R100');
  assert.equal(modelLabel({...blue,stops:minutes([['1000',600],['3300',700]])}),'車型未確認');
  let seed=1;const sets=Array.from({length:400},()=>drawModel('R100_藍皮',()=>(seed=seed*16807%2147483647)/2147483647));
  assert.deepEqual([...new Set(sets.map(set=>set.coaches.length))].sort(),[4,5]);assert.equal(new Set(sets.flatMap(set=>set.coaches)).size,6);
