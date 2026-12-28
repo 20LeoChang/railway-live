@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
 import {delayWhenPassing,timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
-import {candidates,drawModel,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
+import {DEAD,NEUTRAL} from '../public/tra-beta/neutral.mjs';
+import {candidates,drawModel,MODELS,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
@@ -112,6 +113,18 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  for(const set of sets){assert(set.mass>196&&set.mass<244);assert(set.coaches.filter(coach=>coach==='SP32550').length<=1);}
  const blueRun=new Ensemble(net.route(blue),0,{id:'6000',index:0,time:base+857*60000,stop:true},0,'1150',base/1000+857*60);
  assert(new Set(blueRun.model.map(m=>m.n)).size===2);blueRun.advance(base/1000+880*60);assert(blueRun.result().speed<=100);
+ // Neutral sections: electric trains lose power until their rear has passed, diesels do not.
+ assert.equal(new Set(NEUTRAL.map(([label])=>label)).size,54);
+ for(const [label,a,b,metres] of NEUTRAL){const edge=Object.values(data.edges).find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));assert(edge&&metres>0&&metres<edge.length,label);}
+ for(const reverse of [false,true]){
+  const run={day,no:'129',type:'1108',name:'自強',stops:minutes(reverse?[['1210',600],['1080',640]]:[['1080',600],['1210',640]])};
+  const from=run.stops[0].id,electric=new Ensemble(net.route(run),0,{id:from,index:0,time:base+600*60000,stop:true},0,'1108',base/1000+36030),p=electric.p;
+  assert.equal(p.dead.length,3);const zone=p.dead[1],length=electric.model[0].length;
+  assert.equal(length,280);assert(!p.powerless(zone-1,length)&&p.powerless(zone+1,length)&&p.powerless(zone+DEAD+length-1,length)&&!p.powerless(zone+DEAD+length+1,length));
+  let powered=0,crossed=0;while(electric.t<base/1000+640*60){electric.step();for(let i=0;i<256;i+=8)if(electric.state.v[i]>5&&p.powerless(electric.state.x[i],length)){crossed++;if(electric.state.phase[i]===0)powered++;}}
+  assert(crossed>1000);assert.equal(powered,0);
+ }
+ assert(!MODELS.DR3100.electric&&!MODELS['R100_藍皮'].electric&&MODELS.EMU900.electric);
  // Main-line services through a junction and manual choices are unaffected.
  assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
  assert.deepEqual(modelsFor({...service('3701',[['4270',600],['4272',610]]),override:{model:'EMU800'}}),['EMU800']);
