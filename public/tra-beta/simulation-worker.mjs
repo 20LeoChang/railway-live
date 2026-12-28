@@ -1,6 +1,8 @@
 import {Network} from './routing.mjs';
-import {Ensemble,DT,reporting} from './particle.mjs';
+import {Ensemble,DT} from './particle.mjs';
 import {runningRecord} from './running.mjs';
+import {Reporting,overdue} from './overdue.mjs';
+const reporting=new Reporting();
 let net=null,schedules=new Map(),active=new Map(),feed=null,visible=true,cursor=0,pump=null,correction=0;
 const prepared=new WeakMap();
 function prepare(schedule){
@@ -14,7 +16,6 @@ function prepare(schedule){
 }
 function reconcile(){
  if(!net||!feed)return;
- for(const r of feed.trains||[])for(const record of [...(r.history||[]),r.current])if(record&&!record.scheduled)reporting.add(record.id);
  const seen=new Set(),now=Date.now()/1000,live=new Map((feed.trains||[]).map(r=>[r.key,r]));
  for(const [key,schedule] of schedules){
   const {revision,route}=prepare(schedule);let a=active.get(key);
@@ -26,6 +27,9 @@ function reconcile(){
    const engine=new Ensemble(path,r.current.section,r.current,r.delay,r.type,now);
    a={engine,section:r.current.section,type:r.type,r,schedule,revision,correction:++correction};active.set(key,a);
   }else{if(a.engine.assimilate(r.current,r.delay,now))a.correction=++correction;a.r=r;}
+  const history=live.get(key)?.history;if(history)reporting.learn(key,route(),history);
+  // Without live records there is nothing to wait for: the train runs to the timetable.
+  a.engine.expect(r.estimated||r.current.scheduled?null:overdue(route(),r.current,reporting));
   seen.add(key);
  }
  for(const k of active.keys())if(!seen.has(k))active.delete(k);

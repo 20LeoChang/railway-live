@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Network, dateStart} from '../public/tra-beta/routing.mjs';
-import {Ensemble, reporting} from '../public/tra-beta/particle.mjs';
+import {overdue, Reporting} from '../public/tra-beta/overdue.mjs';
+import {Ensemble} from '../public/tra-beta/particle.mjs';
 
 // Live-board records of three trains on 2026-12-26, a holiday running mostly to time.
 const S=t=>t.trim().split(/[;\n]\s*/).map(l=>{const [id,arr,dep]=l.split(',').map(x=>x.trim());return {id,arr:+arr,dep:+dep}});
@@ -89,10 +90,10 @@ for (const {s, h} of trains) {
  };
  const a = blocked(north, '林鳳營', 1798270112, 1), b = blocked(south, '新營', 1798270542, 7);
  assert.equal(place(a, 1, 19, '15:49'), '柳營→新營');
- // Due by now, but it stays outside until the station reports it.
- assert.equal(place(a, 1, 19, '15:52'), '柳營→新營');
+ // Due by now, it calls there without waiting for the station's record.
+ assert.equal(place(a, 1, 19, '15:52'), '新營');
  assert.equal(place(b, 7, 18, '15:48'), '新營→柳營');
- // Minute by minute, the shown train waits rather than reversing, and never waits inside the next stop.
+ // Minute by minute, the shown train slows down rather than reversing.
  for (const [train, reported, delay] of [[a, 1, 19], [b, 7, 18]]) {
   const engine = train.engine();
   let shown = 0, current = reported;
@@ -102,19 +103,17 @@ for (const {s, h} of trains) {
    engine.advance(t);
    const p = engine.result(t);
    assert(p.x >= shown - 1, 'reversed by ' + (shown - p.x) + ' m');
-   assert(p.to, 'reached the next stop early');
    shown = p.x;
   }
  }
 }
 // Trains 128 (broken down after Zhongli) and 142 (behind the blockage): the added delay froze
-// while they still stood, at 17:57 and 18:10. Train 142 reached Xinying at 18:17:42.
+// while they still stood, at 17:57 and 18:10. Train 142 reached Xinying at 18:17:42. By the owner's
+// choice (2026-12-28) no train waits for a record: it runs on to the delay it was last given.
 {
  const id = station => Object.values(network.stations).find(s => s.name === station).id;
  const day = '2026-12-26', base = dateStart(day) / 1000, clock = t => { const [h, m, s = 0] = t.split(':').map(Number); return base + h * 3600 + m * 60 + s; };
  const stops = rows => rows.map(([station, arr, dep]) => ({id: id(station), arr: clock(arr) - base, dep: clock(dep) - base}));
- for (const {h} of trains) for (const record of h) reporting.add(record.id);
- assert(reporting.has(id('內壢')) && !reporting.has(id('柳營')));
  const run = (schedule, station, time, reported, delays, until) => {
   const route = net.route(schedule), index = route.visits.find(v => v.id === id(station)).index;
   const train = start(route, {id: id(station), index, time: time * 1000, reportedDelay: reported}, schedule), engine = train.engine();
@@ -131,17 +130,43 @@ for (const {s, h} of trains) {
  const rising = (from, first, last) => Array.from({length: last - first + 1}, (_, i) => [clock(from) + i * 60, first + i]);
  const broken = {day, no: '128', type: '1108', name: '自強', tripLine: 1, direction: 0, stops: stops([['新竹', '17:07', '17:09'], ['中壢', '17:37', '17:42'], ['桃園', '17:51', '17:54'], ['板橋', '18:14', '18:16'], ['臺北', '18:25', '18:28']])};
  const a = run(broken, '中壢', 1798278086, 4, rising('17:47:34', 5, 15), clock('18:46'));
- assert.deepEqual([name(a.p.from), name(a.p.to), a.p.speed, name(a.p.next), a.p.finished], ['中壢', '內壢', 0, '桃園', false]);
+ assert(a.p.x > a.route.visits.find(v => v.id === id('桃園')).x);
  // The same after the Mac restarts, with nothing remembered.
  const again = new Ensemble(a.route, a.train.observation.section, a.train.observation, 15, broken.type, clock('18:46'));
  again.advance(clock('18:46'));
- assert.equal(name(again.result(clock('18:46')).to), '內壢');
+ assert.equal(name(again.result(clock('18:46')).from), name(a.p.from));
  const waiting = {day, no: '142', type: '1108', name: '自強', tripLine: 1, direction: 0, stops: stops([['臺南', '16:44', '16:46'], ['新營', '17:10', '17:11'], ['嘉義', '17:27', '17:29']])};
  const b = run(waiting, '林鳳營', 1798276293, 7, rising('17:14:34', 8, 64), clock('18:17'));
- assert.equal(name(b.p.to), '新營');
+ assert.equal(name(b.p.from), '新營');
  // The station's own record releases it.
  const arrived = start(b.route, {id: id('新營'), index: b.route.visits.find(v => v.id === id('新營')).index, time: 1798280262000, reportedDelay: 68}, waiting);
  b.engine.assimilate(arrived.observation, 68, arrived.now);b.engine.advance(clock('18:25'));
  assert(b.engine.result(clock('18:25')).x > b.route.visits.find(v => v.id === id('新營')).x + 1000);
+ // Twice the time it should have taken to the next reporting station, 128 stands short of it, there
+ // as well after a restart, however its delay changes, until that station has reported it.
+ const reports = {has: name => name === id('內壢') || name === id('桃園')}, record = a.train.observation;
+ const limit = overdue(a.route, record, reports), neili = limit.next;
+ assert.equal(neili.id, id('內壢'));
+ assert(limit.at > clock('17:50') && limit.at < clock('18:10'), String(limit.at - base));
+ for (const from of [clock('17:42'), clock('18:46')]) {
+  const engine = new Ensemble(a.route, record.section, record, 4, broken.type, from);
+  engine.expect(limit);
+  let place = null;
+  for (let t = from, delay = 4; t <= clock('18:50'); t += 10) {
+   if (t % 60 < 10 && delay < 15) engine.assimilate(record, ++delay, t);
+   engine.advance(t);
+   const p = engine.result(t);
+   if (t < limit.at) continue;
+   place ??= p.x;
+   assert(p.x === place && p.x < neili.x && p.speed === 0 && p.next === id('桃園'), t - limit.at + ' ' + p.x);
+  }
+  const passed = {...record, id: neili.id, index: neili.index, time: clock('18:50') * 1000, reportedDelay: 65, stop: false};
+  engine.assimilate(passed, 65, clock('18:52'));engine.expect(overdue(a.route, passed, reports));engine.advance(clock('18:52'));
+  assert(engine.result(clock('18:52')).x > neili.x && engine.result(clock('18:52')).speed > 0);
+ }
+ // A station that only now and then reports is not waited for.
+ const learned = new Reporting(), path = {visits: ['a', 'b', 'c'].map((id, index) => ({id, index}))};
+ for (let i = 0; i < 10; i++) learned.learn('t' + i, path, i < 4 ? [0, 1, 2].map(index => ({index})) : [{index: 0}, {index: 2}]);
+ assert(learned.has('c') && !learned.has('b') && !learned.has('a'));
 }
-console.log('PASS real records: delay-only changes, trains waiting behind a blockage');
+console.log('PASS real records: delay-only changes, trains behind a blockage');

@@ -46,12 +46,9 @@ export class Profile{
  }
 }
 const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex','service','late'];
-const HOLD_LIMIT=5000, SHORT_OF_STOP=150, AT_DOOR=5; // metres
+const HOLD_LIMIT=5000, AT_DOOR=5, SHORT_OF_STATION=150; // metres
 const LATE=5; // seconds a gentle stop may cost
 const RETIME=120; // seconds of new delay a running train absorbs by its speed; beyond that it was held up and is placed anew
-const BLOCKED=180; // seconds of delay added since the last record
-// Stations seen in live records. Many small ones never report, so none can be expected there.
-export const reporting=new Set();
 // Seconds a stop costs against running on at v: braking, and for expresses the slow run-in.
 function stoppingLoss(v,b,approach){
  if(!approach||v<=approach.speed)return Math.min(45,v/(2*b));
@@ -83,16 +80,7 @@ export class Ensemble{
    s.release[i]=v.stop?Math.max(this.t,start+(this.delay<0?-1:1)*(i+.5)/N*60):Math.max(this.t,start);
    s.phase[i]=v.stop?4:1;s.cross[i]=start;s.lastCross[i]=v.x;s.crossIndex[i]=p.visits.indexOf(v)+1;s.violations[i]=0;
   }
-  this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;this.peak=-Infinity;
-  this.barrier=null;this.guard(obs,v);
- }
- // A blocked train's reported delay may freeze while it is still standing. It may not be shown
- // past the next station that reports until that station has reported it.
- guard(obs,v){
-  const p=this.p;
-  if(!v||!Number.isFinite(obs?.reportedDelay)||this.delay-obs.reportedDelay*60<BLOCKED)return;
-  const ahead=p.visits.find(visit=>visit.x>v.x+.01&&(visit.stop||reporting.has(visit.id)));
-  if(ahead)this.barrier=Math.max(ahead.x-SHORT_OF_STOP,(v.x+ahead.x)/2);
+  this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;this.peak=-Infinity;this.held=null;
  }
  step(dt=DT){
   const s=this.state,p=this.p,t=this.t,r=this.random;
@@ -171,24 +159,23 @@ export class Ensemble{
  advance(now,budget=Infinity){
   let count=0;while(this.t+DT<=now+1e-6&&count<budget){this.step(DT);count++;}return this.t+DT>now;
  }
- // Between stations: neither standing at the last stop nor already drawn at the next one.
- running(x,next){return Boolean(next)&&this.selected>=0&&this.state.phase[this.selected]!==4&&x<next.x-SHORT_OF_STOP&&!this.p.stops.some(stop=>Math.abs(stop.x-x)<AT_DOOR);}
  // A new delay on the way to a stop: run on from here, slower or faster, to the new arrival time.
  // Particles still standing leave that much later or earlier.
- retime(obs,added,shown){
+ retime(obs,added){
   const s=this.state,p=this.p;
   for(let i=0;i<N;i++)if(s.phase[i]===4&&s.next[i]<p.stops.length&&this.t<s.release[i])s.release[i]=Math.max(this.t,s.release[i]+added);else s.late[i]=0;
-  this.observation=obs;this.barrier=null;this.guard(obs,p.visits.find(v=>v.index===obs.index));
-  if(this.barrier!==null)this.barrier=Math.max(this.barrier,shown);
+  this.observation=obs;
  }
+ // After limit.at the shown train stands, short of limit.next, until there is a new record.
+ expect(limit){this.limit=limit;if(!limit)this.held=null;}
  assimilate(obs,delay,now){
   const oldDelay=this.delay;this.delay=delay*60;
   const changed=!this.observation||obs.index!==this.observation.index||(!obs.stop&&obs.time!==this.observation.time);
   if(!changed&&oldDelay===this.delay)return false;
-  // The same record with a new delay: the speed it was passed at has not changed. A running train
-  // is carried on. Otherwise trains do not reverse: the shown one waits for the model.
-  const next=this.p.stops.find(stop=>stop.index>obs.index),drawn=changed?null:this.result(now)?.x,shown=this.delay>oldDelay?drawn:null;
-  if(Number.isFinite(drawn)&&Math.abs(this.delay-oldDelay)<=RETIME&&this.running(drawn,next)){this.retime(obs,this.delay-oldDelay,drawn);return true;}
+  // The same record with a new delay: the speed it was passed at has not changed. A train that
+  // has left that station is carried on. Otherwise trains do not reverse: the shown one waits for the model.
+  const visit=this.p.visits.find(v=>v.index===obs.index),next=this.p.stops.find(stop=>stop.index>obs.index),drawn=changed?null:this.result(now)?.x,shown=this.delay>oldDelay?drawn:null;
+  if(Number.isFinite(drawn)&&Math.abs(this.delay-oldDelay)<=RETIME&&drawn>visit.x+AT_DOOR){this.retime(obs,this.delay-oldDelay);return true;}
   let posteriorSpeed=!changed&&!obs.stop?this.anchorSpeed:null;
   if(changed&&!obs.stop){
    const v=this.events.get(obs.index),target=obs.time/1000-this.offset;
@@ -208,7 +195,6 @@ export class Ensemble{
   // After a large delay it jumps straight to where it now must be and runs on.
   if(Number.isFinite(shown)&&this.delay-oldDelay<=RETIME){
    this.floor=next?Math.min(shown,next.x-AT_DOOR):shown;
-   if(this.barrier!==null)this.barrier=Math.max(this.barrier,this.floor);
   }
   return true;
  }
@@ -227,10 +213,13 @@ export class Ensemble{
   if(this.floor!==null){
    if(x<this.floor&&this.floor-x<=HOLD_LIMIT){x=this.floor;waiting=true;}else this.floor=null;
   }
-  const blocked=this.barrier!==null&&x>this.barrier;
-  if(blocked){x=this.barrier;waiting=true;}
-  const next=blocked?this.p.stops.find(stop=>stop.x>x):this.p.stops[s.next[i]],loc=this.p.locate(x);
-  const stopped=!blocked&&s.v[i]<=.01?this.p.stops.find(z=>Math.abs(z.x-s.x[i])<.01):null;if(stopped){loc.from=stopped.id;loc.to=null;}
+  if(this.limit&&now>=this.limit.at){
+   const last=this.p.visits.find(v=>v.index===this.observation?.index)?.x??this.p.start,end=this.limit.next.x;
+   this.held??=Math.min(x,Math.max(end-SHORT_OF_STATION,(last+end)/2));
+  }
+  const held=this.held!==null;if(held){x=this.held;waiting=true;}
+  const next=held?this.p.stops.find(stop=>stop.x>x+.01):this.p.stops[s.next[i]],loc=this.p.locate(x);
+  const stopped=held||s.v[i]<=.01?this.p.stops.find(z=>Math.abs(z.x-(held?x:s.x[i]))<.01):null;if(stopped){loc.from=stopped.id;loc.to=null;}
   return {...loc,x,speed:waiting?0:s.v[i]*3.6,phase:['加速','巡航','惰行','煞車','停站','模型異常'][s.phase[i]],p10:s.x[quantile(s.x,w,.1)],p50:s.x[mid],p90:s.x[quantile(s.x,w,.9)],ess:ess(w),next:next?.id||null,eta:next?this.base+next.arr+this.delay:null,model:this.models.length===1?this.models[0]:'多車型系集',modeledAt:this.t,validParticles:w.filter(x=>x>0).length,finished:!next,late:s.stopError[i]};
  }
  percentileTimes(){return Object.fromEntries([...this.events].map(([id,a])=>{const b=Array.from(a).filter(Number.isFinite).sort((x,y)=>x-y);return [this.route.visits[id]?.id+'#'+id,Object.fromEntries(PERCENTILES.map(p=>['P'+p,b.length?b[Math.min(b.length-1,Math.ceil(p*b.length/100)-1)]:null]))];}));}
