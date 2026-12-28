@@ -38,6 +38,7 @@ const FIRST = ['準', ...ONE_TO_NINE, '晚', '不', ''], LAST = ['㸃', ...ONE_T
 export function remarkLeaves(item) {
  if (!item) return ['', '', '', '', ''];
  if (item.state === 'closed') return ['不', '', '載', '', '客'];
+ if (item.live === false) return ['', '', '', '', ''];
  if (!(item.late > 0)) return ['準', '', '', '', '㸃'];
  return ['晚', ...String(Math.min(item.late, 999)).padStart(3).split('').map(c => c.trim()), '分'];
 }
@@ -86,6 +87,7 @@ export function announcement(item) {
  if (!item) return '目前沒有可顯示的列車';
  const train = item.no + '次 ' + (item.type === '區間' ? '區間車' : item.type) + ' 往' + item.dest;
  if (item.state === 'closed') return train + '　本列車不載客，請勿上車';
+ if (item.live === false) return train + '　目前沒有即時資料，請以車站公告為準';
  const late = item.late > 0 ? '　本列車約晚' + item.late + '分，造成不便敬請見諒' : '';
  const notice = item.state === 'arriving' ? '　列車即將進站，請勿跨越黃線' : '';
  return train + notice + late + '　沿途停靠：' + item.calls.join('、');

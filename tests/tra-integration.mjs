@@ -12,6 +12,7 @@ import {nextCall,withLateness} from '../public/tra-beta/lateness.mjs';
 import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {advance,leavesBetween,retarget} from '../public/tra-beta/pids-flaps.mjs';
 import {announcement,placeDrum,remarkLeaves} from '../public/tra-beta/pids-looks.mjs';
+import {openLive} from '../public/tra-beta/live.mjs';
 import {departures,lingering,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
@@ -542,3 +543,22 @@ try{
  await worker.scheduled({scheduledTime:600000},env,{waitUntil:p=>cron.push(p)});await Promise.all(cron);assert.equal(tra,2);assert.equal(metro,1);
 }finally{globalThis.fetch=realFetch;Date.now=realNow;}
 console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro watchdog preserved');
+
+{
+ // A stream that closed for good or went silent is opened again; a healthy one is left alone.
+ let clock=0,lost=0;const opened=[];
+ class Source{constructor(){opened.push(this);this.readyState=1;}close(){this.readyState=2;}}
+ const live=openLive('/x',event=>event.data!=='old',()=>lost++,{Source,now:()=>clock});
+ const run=(seconds,data)=>{for(let i=0;i<seconds;i++){clock+=1000;if(data)opened.at(-1).onmessage({data});live.check();}};
+ run(60,'frame');assert.equal(opened.length,1);
+ opened[0].readyState=2;opened[0].onerror();assert.equal(lost,1);run(6);assert.equal(opened.length,2);
+ run(60,'frame');assert.equal(opened.length,2);
+ run(21);assert.equal(opened.length,3);
+ // While nothing is sent at all, it settles at one attempt a minute.
+ run(600);const tries=opened.length;assert(tries>10&&tries<16,String(tries));
+ run(60,'old');assert.equal(opened.length,tries+1);
+ clock+=6000;live.wake();assert.equal(opened.length,tries+2);clock+=1000;live.wake();assert.equal(opened.length,tries+2);
+ assert.equal(statusText({state:'later',delay:null}),'準點');assert.equal(statusText({state:'later',delay:null},false),'無資料');assert.equal(statusText({terminates:true},false),'不載客');
+ assert.deepEqual(remarkLeaves({state:'later',late:null,live:false}),['','','','','']);
+ console.log('PASS live stream reconnects after a refusal or silence, no train called on time without data');
+}

@@ -51,8 +51,10 @@ export function lingering(rows, standing, now) {
  return kept.length ? [...kept, ...rows].sort((a, b) => a.due - b.due || a.planned - b.planned) : rows;
 }
 
-export function statusText({terminates, state, delay}) {
+// Without the live feed nothing is known about any train, so none is called on time.
+export function statusText({terminates, state, delay}, live = true) {
  if (terminates) return '不載客';
+ if (!live) return '無資料';
  if (state === 'stopped') return '停靠中';
  if (state === 'arriving') return '進站中';
  return delay > 0 ? '晚' + delay + '分' : delay < 0 ? '早' + -delay + '分' : '準點';
@@ -100,7 +102,7 @@ const analog = () => '<svg class="tra-pids-analog" viewBox="-50 -50 100 100" ari
   return '<text x="' + (Math.sin(angle) * 39).toFixed(1) + '" y="' + (-Math.cos(angle) * 39).toFixed(1) + '">' + (i + 1) + '</text>';
  }).join('') + '<path class="hour" d="M0 6V-24"/><path class="minute" d="M0 8V-35"/><circle class="pin" r="2.5"/></svg>';
 
-export function installPids({schedules, positions, network, route, name, kind, open}) {
+export function installPids({schedules, positions, live, network, route, name, kind, open}) {
  const root = document.createElement('section');
  root.id = 'traPids';
  root.hidden = true;
@@ -179,13 +181,13 @@ export function installPids({schedules, positions, network, route, name, kind, o
   put(cells[2], schedule.no);
   put(cells[3], label.name + (/^(自強|莒光|復興)$/.test(label.name) ? '號' : ''));
   put(cells[4], via(row));
-  if (put(cells[5], statusText(row)) && sameTrain) animate(cells[5], [{opacity: 0, transform: 'translateY(60%)'}, {opacity: 1, transform: 'none'}], {duration: 350});
+  if (put(cells[5], statusText(row, live())) && sameTrain) animate(cells[5], [{opacity: 0, transform: 'translateY(60%)'}, {opacity: 1, transform: 'none'}], {duration: 350});
  }
  // What the split-flap and LED boards write for a train.
  function describe(row) {
   const {schedule} = row, stops = schedule.stops;
   return {key: row.key, no: schedule.no, dest: name(stops.at(-1).id), type: kind(row).name, via: via(row), time: hhmm(row.planned),
-   status: statusText(row), state: row.terminates ? 'closed' : row.state, late: row.delay,
+   status: statusText(row, live()), live: live(), state: row.terminates ? 'closed' : row.state, late: row.delay,
    calls: stops.slice(stops.indexOf(row.stop) + 1).map(stop => name(stop.id))};
  }
  function fillBoard(board, button, item) {
