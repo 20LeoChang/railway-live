@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {Network,normalizeTimetable,dateStart,dateKey} from '../public/tra-beta/routing.mjs';
 import {delayWhenPassing,timetableRows} from '../public/tra-beta/timetable.mjs';
 import {Ensemble,N,ess,systematic} from '../public/tra-beta/particle.mjs';
-import {candidates,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
+import {candidates,drawModel,modelsFor,modelLabel} from '../public/tra-beta/vehicles.mjs';
 import {plannedPasses} from '../public/tra-beta/planned.mjs';
 import {runningRecord} from '../public/tra-beta/running.mjs';
 import {lineStations} from '../public/tra-beta/stations.mjs';
@@ -103,6 +103,15 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
  const label=(no,date,type='1131')=>modelLabel({day:date,no,type,name:type==='1131'?'區間':'自強',stops:[]});
  assert.equal(label('1999',day),'車型未確認');assert.equal(label('2183',day),'EMU700');assert.equal(label('3802',day),'EMU500／EMU600');assert.equal(label('3248',day),'EMU800');assert.equal(label('3141',day),'EMU800');assert.equal(label('129',day,'1108'),'E500 推拉式');
  assert.equal(modelLabel(pingxi),'DR1000');
+ // Breezy Blue: an R100 and a random four or five coaches.
+ const blue={day,no:'5898',type:'1150',name:'普快(專開列車)',stops:minutes([['6000',857],['5210',900],['5120',1059]])};
+ assert.deepEqual(modelsFor(blue),['R100_藍皮']);assert.equal(modelLabel(blue),'R100');
+ assert.equal(modelLabel({...blue,stops:minutes([['1000',600],['3300',700]])}),'車型未確認');
+ let seed=1;const sets=Array.from({length:400},()=>drawModel('R100_藍皮',()=>(seed=seed*16807%2147483647)/2147483647));
+ assert.deepEqual([...new Set(sets.map(set=>set.coaches.length))].sort(),[4,5]);assert.equal(new Set(sets.flatMap(set=>set.coaches)).size,6);
+ for(const set of sets){assert(set.mass>196&&set.mass<244);assert(set.coaches.filter(coach=>coach==='SP32550').length<=1);}
+ const blueRun=new Ensemble(net.route(blue),0,{id:'6000',index:0,time:base+857*60000,stop:true},0,'1150',base/1000+857*60);
+ assert(new Set(blueRun.model.map(m=>m.n)).size===2);blueRun.advance(base/1000+880*60);assert(blueRun.result().speed<=100);
  // Main-line services through a junction and manual choices are unaffected.
  assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
  assert.deepEqual(modelsFor({...service('3701',[['4270',600],['4272',610]]),override:{model:'EMU800'}}),['EMU800']);

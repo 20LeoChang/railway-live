@@ -1,4 +1,4 @@
-import {MODELS,modelsFor,passOffset,resistance,traction} from './vehicles.mjs';
+import {drawModel,modelsFor,passOffset,resistance,traction} from './vehicles.mjs';
 import {dateStart} from './routing.mjs';
 export const N=256,DT=.1,PERCENTILES=[1,5,10,20,30,40,50,60,70,80,90,95,99,100];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
@@ -45,7 +45,7 @@ const BLOCKED=180; // seconds of delay added since the last record
 export const reporting=new Set();
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
-  this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>MODELS[this.models[i%this.models.length]]);
+  this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>drawModel(this.models[i%this.models.length],this.random));
   this.state=Object.fromEntries(FIELDS.map(k=>[k,new Float64Array(N)]));this.w=new Float64Array(N).fill(1/N);this.collect=collect;this.crossings=collect?new Map():null;
   this.events=new Map();this.eventSpeed=new Map();this.selected=-1;this.lastSwitch=-Infinity;this.outSince=null;this.smooth=null;
   this.initialize(obs,now);this.anchorSpeed=this.state.v.slice();
