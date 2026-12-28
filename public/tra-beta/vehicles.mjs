@@ -23,8 +23,20 @@ export const MODELS={
  DR2800:make(340,1400,120,.45,.7,9,3),
  DR2900:make(340,1500,120,.5,.7,9,3),
  DRC1000:make(135,990,110,.55,.8,3,3),
+ // Breezy Blue: an R100 diesel and four or five old coaches. The figures here are for an average
+ // set; drawModel() gives each simulated train its own formation. 1650 hp at an assumed 82 % to the rail.
+ 'R100_藍皮':make(217,1040,100,.4,.65,5.5,2,{force:148.9,pp:true,wm:78,capacity:293,blue:true}),
  UNKNOWN:make(350,2500,110,.5,.7,8,2)
 };
+// [type, tare (t), seats, coaches available]; TP32850 and TPK32850 seats are assumed.
+export const BLUE_COACHES=[['SP32550',30.3,64,1],['SPK32600',29.64,64,1],['SPK32700',29.64,62,2],['TP32850',30,64,3],['TPK32850',30,64,2],['TPK32200',33.6,68,4]];
+// The formation changes daily and is not published: draw four or five different coaches.
+export function drawModel(name,random){
+ const base=MODELS[name];if(!base.blue)return base;
+ const pool=BLUE_COACHES.flatMap(coach=>Array(coach[3]).fill(coach)),coaches=[];
+ for(let left=4+Math.floor(random()*2);left>0;left--)coaches.push(pool.splice(Math.floor(random()*pool.length),1)[0]);
+ return {...base,mass:78+coaches.reduce((sum,coach)=>sum+coach[1],0),n:1+coaches.length,capacity:coaches.reduce((sum,coach)=>sum+coach[2],0),coaches:coaches.map(coach=>coach[0])};
+}
 const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000','110K':'EMU3000','110M':'EMU3000','1103':'DR3100','110F':'DR3100','110D':'DR2800','110E':'DR2900','110B':'EMU1200','110C':'EMU300'};
 const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
 const rosterModels={'500':['EMU500_8'],'500x4':['EMU500'],'700':['EMU700'],'800':['EMU800'],'900':['EMU900'],'500600':['EMU500','EMU600']};
@@ -58,9 +70,11 @@ export function modelsFor(schedule,type=schedule.type){
   if(schedule.stops?.some(stop=>unwired.test(stop.id)))return ['DRC1000'];
   if(schedule.stops?.some(stop=>emu600.test(stop.id)))return ['EMU600'];
  }
+ // Breezy Blue: the ordinary train between Fangliao and Taitung.
+ if((String(type)==='1150'||/普快/.test(schedule.name))&&['5120','6000'].every(id=>schedule.stops?.some(stop=>stop.id===id)))return ['R100_藍皮'];
  return candidates(type,schedule.no,schedule.name);
 }
-const displayNames={DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
+const displayNames={'R100_藍皮':'R100＋藍皮客車',DRC1000:'DR1000',EMU500_8:'EMU500',E500_PP:'E500 推拉式',E1000:'E1000 推拉式',E500_莒光:'E500',E500_554:'E500',E500_環島:'E500'};
 // Public name of the train's model; services that may be several models list up to three.
 export function modelLabel(schedule,type=schedule.type){
  const models=modelsFor(schedule,type),names=[...new Set(models.map(model=>displayNames[model]??model))];

@@ -15,7 +15,7 @@ function identity(t,override){
  const kinds=[
   [/TEMU2000|普悠瑪/,'普悠瑪','#E60021'],[/TEMU1000|太魯閣/,'太魯閣','#F28500'],
   [/EMU3000|新自強/,'新自強','#D84315'],[/DR[0-9]+|柴自強/,'柴自強','#FF6F00'],
-  [/莒光/,'莒光','#FF9800'],[/復興/,'復興','#0972B0'],[/區間快/,'區間快','#4BE13A'],
+  [/莒光/,'莒光','#FF9800'],[/復興/,'復興','#0972B0'],[/普快/,'普快','#0972B0'],[/區間快/,'區間快','#4BE13A'],
   [/PP|自強/,'自強','#FF6F00'],
  ];
  const [, name, color]=kinds.find(([pattern])=>pattern.test(override?.serviceName||((override?.model||t.model)+' '+t.name)))??[null,'區間','#4BE13A'];
