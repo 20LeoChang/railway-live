@@ -1,5 +1,6 @@
 import {drawModel,modelsFor,passOffset,resistance,traction} from './vehicles.mjs';
 import {dateStart} from './routing.mjs';
+import {DEAD,NEUTRAL} from './neutral.mjs';
 export const N=256,DT=.1,PERCENTILES=[1,5,10,20,30,40,50,60,70,80,90,95,99,100];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 function rng(seed){let n=seed>>>0||1;return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296;};}
@@ -17,14 +18,20 @@ export class Profile{
   this.grades=new Float32Array(this.n);this.curves=new Float32Array(this.n);this.limits=Array.from({length:4},()=>new Float32Array(this.n));
   let j=0;for(let i=0;i<this.n;i++){const x=this.start+i*this.ds;while(j+1<this.legs.length&&x>this.legs[j].end)j++;const l=this.legs[j];if(!l)continue;const a=clamp((x-l.start)/l.e.length,0,1),z=Math.round((l.reverse?1-a:a)*(l.e.ll.length-1));this.grades[i]=l.e.grade[z]*(l.reverse?-1:1);this.curves[i]=l.e.radius?600/Math.max(100,l.e.radius[z]):0;for(let c=0;c<4;c++)this.limits[c][i]=l.e.limits[z][c]/3.6;}
   this.envelopes=new Map();
+  // Neutral sections along this run, as the position of the train's front where power is lost.
+  this.dead=this.legs.flatMap(l=>NEUTRAL.filter(([,a,b])=>(a===l.a&&b===l.b)||(a===l.b&&b===l.a)).map(([,a,,metres])=>(a===l.a?l.start+metres:l.end-metres)-DEAD/2)).sort((a,b)=>a-b);
+  this.lastDead=new Float64Array(this.n).fill(-Infinity);
+  for(let i=0,k=0;i<this.n;i++){while(k<this.dead.length&&this.dead[k]<=this.start+(i+1)*this.ds)k++;if(k)this.lastDead[i]=this.dead[k-1];}
  }
+ // The front is past the start of a neutral section and the rear has not left it.
+ powerless(x,length){const from=this.lastDead[clamp(Math.floor((x-this.start)/this.ds),0,this.n-1)];return x>=from&&x<from+DEAD+length;}
  envelope(model,stop,braking){
   // Braking capability bucket; backward speed envelope anticipates all restrictions + stopping.
-  const dec=Math.floor(braking*20)/20||.2,k=model.col+':'+model.vmax+':'+stop.x+':'+dec;
+  const dec=Math.floor(braking*50)/50||.02,k=model.col+':'+model.vmax+':'+(model.approach?.metres??0)+':'+stop.x+':'+dec;
   if(this.envelopes.has(k))return this.envelopes.get(k);
   const n=clamp(Math.ceil((stop.x-this.start)/this.ds),0,this.n-1),a=new Float32Array(n+1);a[n]=0;
-  for(let i=n-1;i>=0;i--){const remain=Math.min(this.ds,Math.max(0,stop.x-(this.start+i*this.ds)));a[i]=Math.min(model.vmax/3.6,this.limits[model.col][i],Math.sqrt(a[i+1]**2+2*dec*remain));}
-  if(this.envelopes.size>=48)this.envelopes.delete(this.envelopes.keys().next().value);this.envelopes.set(k,a);return a;
+  for(let i=n-1;i>=0;i--){const remain=Math.min(this.ds,Math.max(0,stop.x-(this.start+i*this.ds)));a[i]=Math.min(model.vmax/3.6,this.limits[model.col][i],Math.sqrt(a[i+1]**2+2*dec*remain));if(model.approach&&stop.x-(this.start+i*this.ds)<=model.approach.metres)a[i]=Math.min(a[i],model.approach.speed);}
+  if(this.envelopes.size>=96)this.envelopes.delete(this.envelopes.keys().next().value);this.envelopes.set(k,a);return a;
  }
  sample(x,model,stop,braking){
   let z=clamp((x-this.start)/this.ds,0,this.n-1),i=Math.floor(z);const a=this.envelope(model,stop,braking),j=Math.min(i,a.length-1),v=a[j]||0;
@@ -38,11 +45,18 @@ export class Profile{
   return {ll:[mix(a[0],b[0],u),mix(a[1],b[1],u)],bearing:(Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI+(l.reverse?180:0)+360)%360,from:l.a,to:l.b};
  }
 }
-const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex'];
-const HOLD_LIMIT=5000, SHORT_OF_STOP=150; // metres
+const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex','service','late'];
+const HOLD_LIMIT=5000, SHORT_OF_STOP=150, AT_DOOR=5; // metres
+const LATE=5; // seconds a gentle stop may cost
 const BLOCKED=180; // seconds of delay added since the last record
 // Stations seen in live records. Many small ones never report, so none can be expected there.
 export const reporting=new Set();
+// Seconds a stop costs against running on at v: braking, and for expresses the slow run-in.
+function stoppingLoss(v,b,approach){
+ if(!approach||v<=approach.speed)return Math.min(45,v/(2*b));
+ const a=approach.speed,slow=approach.metres-a*a/(2*b),far=(v*v-a*a)/(2*b);
+ return Math.min(90,a/b+slow/a+(v-a)/b-(approach.metres+far)/v);
+}
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
   this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>drawModel(this.models[i%this.models.length],this.random));
@@ -63,12 +77,12 @@ export class Ensemble{
    const r=this.random,m=this.model[i];
    s.x[i]=v.x;s.v[i]=v.stop?0: Math.min(m.vmax/3.6, (p.limits[m.col][clamp(Math.floor((v.x-p.start)/p.ds),0,p.n-1)]||20))*(.55+.4*r());
    s.mass[i]=m.mass+(m.extraMass||0)+((m.capacity||0)*(.1+.75*r())*.065);
-   s.throttle[i]=.7+.3*r();s.brake[i]=m.brake*(.65+.30*r());s.bias[i]=.82+.18*r();s.ou[i]=normal(r)*.02;s.next[i]=idx<0?p.stops.length:idx;
+   s.throttle[i]=.7+.3*r();s.brake[i]=m.brake*(.65+.30*r());s.service[i]=m.service/.84*(s.brake[i]/m.brake+.2);s.late[i]=0;s.bias[i]=.82+.18*r();s.ou[i]=normal(r)*.02;s.next[i]=idx<0?p.stops.length:idx;
    // Stop times are minute-truncated; stratified seconds, not CTC inner timestamps.
    s.release[i]=v.stop?Math.max(this.t,start+(this.delay<0?-1:1)*(i+.5)/N*60):Math.max(this.t,start);
    s.phase[i]=v.stop?4:1;s.cross[i]=start;s.lastCross[i]=v.x;s.crossIndex[i]=p.visits.indexOf(v)+1;s.violations[i]=0;
   }
-  this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;
+  this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;this.peak=-Infinity;
   // A blocked train's reported delay may freeze while it is still standing. It may not be shown
   // past the next station that reports until that station has reported it.
   this.barrier=null;
@@ -84,14 +98,18 @@ export class Ensemble{
    if(s.next[i]>=p.stops.length){s.phase[i]=4;continue;}
    if(t+dt<s.release[i])continue;
    const hdt=Math.min(dt,Math.max(0,t+dt-s.release[i]));if(hdt<=0)continue;const t0=t+dt-hdt;
-   const m=this.model[i],stop=p.stops[s.next[i]],remaining=stop.x-s.x[i],mass=s.mass[i],v=s.v[i],br=s.brake[i];
+   const m=this.model[i],stop=p.stops[s.next[i]],remaining=stop.x-s.x[i],mass=s.mass[i],v=s.v[i];
    if(remaining<=.001&&v<=.02){this.arrive(i,stop,t);continue;}
+   const remainTime=this.base+stop.arr+this.delay-(1-s.bias[i])*50-t;
+   // Brake gently unless that would miss the arrival; then use the brake's full service rate.
+   const soft=Math.min(s.service[i],s.brake[i]);
+   if(!s.late[i]&&remaining<=v*v/(2*soft*.84)*1.15&&remainTime<2*remaining/Math.max(v,.1)-LATE)s.late[i]=1;
+   const br=s.late[i]?s.brake[i]:soft;
    const prof=p.sample(s.x[i],m,stop,br*.84),grade=prof.grade;
    // Independent slowly varying driver preferences; OU updated every physical step.
    s.ou[i]+=(-s.ou[i]/45)*hdt+.012*Math.sqrt(hdt)*normal(r);
    s.ou[i]=clamp(s.ou[i],-.15,.15);
-   const remainTime=this.base+stop.arr+this.delay-(1-s.bias[i])*100-t;
-   const needed=remaining/Math.max(1,remainTime-Math.min(15,v/(2*br)));
+   const needed=remaining/Math.max(1,remainTime-stoppingLoss(v,br*.84,m.approach));
    let target=Math.min(prof.cap,Math.max(remainTime<25?1.2:.10,needed*(1.04+s.ou[i]))*(1.01+s.bias[i]*.03));
    // Variable coasting/hysteresis; each particle uses independent driver parameters.
    const drag=resistance(m,v,mass)+mass*9.80665*(grade+prof.curve); // mass tonnes, grade per mille => N
@@ -105,6 +123,9 @@ export class Ensemble{
    if(v>.03&&remaining<Math.max(.004,v*v/(2*br)+v*hdt*.35)){phase=3;desired=-Math.min(br,Math.max(.05,v*v/(2*Math.max(remaining,.001))));}
    // Do not stick at zero speed before stop; creep if previous coasting/braking stopped early.
    if(v<.035&&remaining>.005){phase=0;desired=Math.min(Math.max(.04,power),.35,Math.max(.04,remaining*.3),Math.max(.04,target));}
+   if(v<60/3.6)desired=Math.min(desired,m.start);
+   // No overhead power: run on without it. A crawling train is let through rather than stranded.
+   if(m.electric&&v>5&&p.powerless(s.x[i],m.length)&&desired>passive){desired=passive;phase=2;}
    // Regulate traction before reaching the envelope and oppose downhill acceleration.
    // An existing speed excess decays through the available service brake.
    const speedError=prof.cap-v;
@@ -129,7 +150,7 @@ export class Ensemble{
  }
  arrive(i,stop,t){
   const s=this.state;const planned=this.base+stop.arr+this.delay; s.stopError[i]=t-planned;
-  s.release[i]=Math.max(t+Math.max(0,stop.dep-stop.arr),this.base+stop.dep+this.delay+(this.delay<0?-1:1)*(i+.5)/N*60);s.next[i]++;s.phase[i]=4;s.phaseAge[i]=0;
+  s.release[i]=Math.max(t+Math.max(0,stop.dep-stop.arr),this.base+stop.dep+this.delay+(this.delay<0?-1:1)*(i+.5)/N*60);s.next[i]++;s.late[i]=0;s.phase[i]=4;s.phaseAge[i]=0;
  }
  advanceCross(i,x,y,t,u,endSpeed=0){
   if(y<=x)return;const s=this.state,p=this.p;
@@ -161,13 +182,17 @@ export class Ensemble{
   }
   // New hard observation / delay correction: rebuild from observed station, then replay to now.
   // Retain driver/model posterior sampled above instead of changing the display only.
-  const old=Object.fromEntries(['mass','throttle','brake','bias','ou'].map(k=>[k,this.state[k].slice()])),models=this.model.slice();
+  const old=Object.fromEntries(['mass','throttle','brake','service','bias','ou'].map(k=>[k,this.state[k].slice()])),models=this.model.slice();
   this.initialize(obs,now);
   if(!this.w.some(x=>x>0))this.w.fill(1/N);
-  for(let i=0;i<N;i++){this.model[i]=models[i];for(const k of ['mass','throttle','brake','bias','ou'])this.state[k][i]=old[k][i];if(posteriorSpeed&&Number.isFinite(posteriorSpeed[i]))this.state.v[i]=posteriorSpeed[i];}
+  for(let i=0;i<N;i++){this.model[i]=models[i];for(const k of ['mass','throttle','brake','service','bias','ou'])this.state[k][i]=old[k][i];if(posteriorSpeed&&Number.isFinite(posteriorSpeed[i]))this.state.v[i]=posteriorSpeed[i];}
   this.anchorSpeed=this.state.v.slice();
   this.events.clear();this.eventSpeed.clear();this.selected=-1;this.smooth=null;
-  if(Number.isFinite(shown))this.floor=next?Math.min(shown,next.x-SHORT_OF_STOP):shown;
+  // Hold the shown train where it was, even just outside the station it has not reported.
+  if(Number.isFinite(shown)){
+   this.floor=next?Math.min(shown,next.x-AT_DOOR):shown;
+   if(this.barrier!==null)this.barrier=Math.max(this.barrier,this.floor);
+  }
   return true;
  }
  result(now=this.t){
@@ -180,6 +205,8 @@ export class Ensemble{
   let i=this.selected,x=s.x[i];
   if(this.smooth){const u=clamp((now-this.smooth.at)/3,0,1);x+=this.smooth.offset*(1-u*u*(3-2*u));if(u===1)this.smooth=null;}
   let waiting=this.t+DT<s.release[i];
+  // Changing to a particle a little behind must not move a slow train backwards.
+  if(x<this.peak){x=this.peak;waiting||=s.v[i]<=.01;}this.peak=x;
   if(this.floor!==null){
    if(x<this.floor&&this.floor-x<=HOLD_LIMIT){x=this.floor;waiting=true;}else this.floor=null;
   }
