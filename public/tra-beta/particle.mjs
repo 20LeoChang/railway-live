@@ -48,6 +48,7 @@ export class Profile{
 const FIELDS=['x','v','mass','throttle','brake','bias','ou','phase','phaseAge','next','release','cross','lastCross','stopError','violations','crossIndex','service','late'];
 const HOLD_LIMIT=5000, SHORT_OF_STOP=150, AT_DOOR=5; // metres
 const LATE=5; // seconds a gentle stop may cost
+const RETIME=120; // seconds of new delay a running train absorbs by its speed; beyond that it was held up and is placed anew
 const BLOCKED=180; // seconds of delay added since the last record
 // Stations seen in live records. Many small ones never report, so none can be expected there.
 export const reporting=new Set();
@@ -83,13 +84,15 @@ export class Ensemble{
    s.phase[i]=v.stop?4:1;s.cross[i]=start;s.lastCross[i]=v.x;s.crossIndex[i]=p.visits.indexOf(v)+1;s.violations[i]=0;
   }
   this.observation=obs;this.smooth=null;this.selected=-1;this.floor=null;this.peak=-Infinity;
-  // A blocked train's reported delay may freeze while it is still standing. It may not be shown
-  // past the next station that reports until that station has reported it.
-  this.barrier=null;
-  if(Number.isFinite(obs?.reportedDelay)&&this.delay-obs.reportedDelay*60>=BLOCKED){
-   const ahead=p.visits.find(visit=>visit.x>v.x+.01&&(visit.stop||reporting.has(visit.id)));
-   if(ahead)this.barrier=Math.max(ahead.x-SHORT_OF_STOP,(v.x+ahead.x)/2);
-  }
+  this.barrier=null;this.guard(obs,v);
+ }
+ // A blocked train's reported delay may freeze while it is still standing. It may not be shown
+ // past the next station that reports until that station has reported it.
+ guard(obs,v){
+  const p=this.p;
+  if(!v||!Number.isFinite(obs?.reportedDelay)||this.delay-obs.reportedDelay*60<BLOCKED)return;
+  const ahead=p.visits.find(visit=>visit.x>v.x+.01&&(visit.stop||reporting.has(visit.id)));
+  if(ahead)this.barrier=Math.max(ahead.x-SHORT_OF_STOP,(v.x+ahead.x)/2);
  }
  step(dt=DT){
   const s=this.state,p=this.p,t=this.t,r=this.random;
@@ -168,13 +171,24 @@ export class Ensemble{
  advance(now,budget=Infinity){
   let count=0;while(this.t+DT<=now+1e-6&&count<budget){this.step(DT);count++;}return this.t+DT>now;
  }
+ // Between stations: neither standing at the last stop nor already drawn at the next one.
+ running(x,next){return Boolean(next)&&this.selected>=0&&this.state.phase[this.selected]!==4&&x<next.x-SHORT_OF_STOP&&!this.p.stops.some(stop=>Math.abs(stop.x-x)<AT_DOOR);}
+ // A new delay on the way to a stop: run on from here, slower or faster, to the new arrival time.
+ // Particles still standing leave that much later or earlier.
+ retime(obs,added,shown){
+  const s=this.state,p=this.p;
+  for(let i=0;i<N;i++)if(s.phase[i]===4&&s.next[i]<p.stops.length&&this.t<s.release[i])s.release[i]=Math.max(this.t,s.release[i]+added);else s.late[i]=0;
+  this.observation=obs;this.barrier=null;this.guard(obs,p.visits.find(v=>v.index===obs.index));
+  if(this.barrier!==null)this.barrier=Math.max(this.barrier,shown);
+ }
  assimilate(obs,delay,now){
   const oldDelay=this.delay;this.delay=delay*60;
   const changed=!this.observation||obs.index!==this.observation.index||(!obs.stop&&obs.time!==this.observation.time);
   if(!changed&&oldDelay===this.delay)return false;
-  // The same record with a new delay: the speed it was passed at has not changed.
-  // Trains do not reverse: when only the delay grows, the shown one waits for the model.
-  const next=this.p.stops.find(stop=>stop.index>obs.index),shown=!changed&&this.delay>oldDelay?this.result(now)?.x:null;
+  // The same record with a new delay: the speed it was passed at has not changed. A running train
+  // is carried on. Otherwise trains do not reverse: the shown one waits for the model.
+  const next=this.p.stops.find(stop=>stop.index>obs.index),drawn=changed?null:this.result(now)?.x,shown=this.delay>oldDelay?drawn:null;
+  if(Number.isFinite(drawn)&&Math.abs(this.delay-oldDelay)<=RETIME&&this.running(drawn,next)){this.retime(obs,this.delay-oldDelay,drawn);return true;}
   let posteriorSpeed=!changed&&!obs.stop?this.anchorSpeed:null;
   if(changed&&!obs.stop){
    const v=this.events.get(obs.index),target=obs.time/1000-this.offset;

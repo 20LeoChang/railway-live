@@ -144,6 +144,17 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
   assert(fastest<85&&Math.abs(arrived-(11*3600+31*60+1))<90,'downhill '+fastest+' '+arrived);
   assert.deepEqual(Object.keys(MODELS).filter(name=>MODELS[name].holdsDownhill),['R100_藍皮']);
  }
+ // A minute more delay between stations slows a running train; it neither stops nor jumps, and
+ // still arrives at the new time. A minute less speeds it up the same way.
+ for(const change of [1,-1]){
+  const run={day,no:'129',type:'1108',name:'自強',stops:minutes([['1080',600],['1210',635]])},path=net.route(run),record={id:'1080',index:0,time:base+600*60000,stop:true,reportedDelay:1};
+  const engine=new Ensemble(path,0,record,1,'1108',base/1000+601*60);engine.advance(base/1000+608*60);
+  const before=engine.result();assert(before.speed>30);engine.assimilate(record,1+change,base/1000+608*60);
+  let last=before.x;for(let t=base/1000+608*60+1;t<=base/1000+611*60;t++){engine.advance(t);const shown=engine.result(t);assert(shown.speed>20&&shown.x>=last&&shown.x-last<45,change+' '+shown.speed+' '+(shown.x-last));last=shown.x;}
+  const terminal=path.visits.at(-1).index;while(engine.t<base/1000+642*60&&!engine.events.get(terminal)?.every(Number.isFinite))engine.advance(engine.t+5);
+  const late=Array.from(engine.events.get(terminal)??[]).sort((a,b)=>a-b)[128]-(base/1000+(636+change)*60);
+  assert(Math.abs(late)<60,'new arrival '+change+' '+late);
+ }
  assert(!MODELS.DR3100.electric&&!MODELS['R100_藍皮'].electric&&MODELS.EMU900.electric);
  // Main-line services through a junction and manual choices are unaffected.
  assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
