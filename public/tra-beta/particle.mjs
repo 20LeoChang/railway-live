@@ -205,7 +205,8 @@ export class Ensemble{
   this.anchorSpeed=this.state.v.slice();
   this.events.clear();this.eventSpeed.clear();this.selected=-1;this.smooth=null;
   // Hold the shown train where it was, even just outside the station it has not reported.
-  if(Number.isFinite(shown)){
+  // After a large delay it jumps straight to where it now must be and runs on.
+  if(Number.isFinite(shown)&&this.delay-oldDelay<=RETIME){
    this.floor=next?Math.min(shown,next.x-AT_DOOR):shown;
    if(this.barrier!==null)this.barrier=Math.max(this.barrier,this.floor);
   }
