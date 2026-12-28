@@ -2,9 +2,9 @@ import {groups} from './assignments.mjs';
 // Provisional physical parameters for passenger estimates; not certified performance curves.
 // mass (t), power (kW), vmax(km/h), nominal acceleration/brake (m/s²), number of vehicles.
 const make=(mass,power,vmax,acc,brake,n,col=3,extra={})=>({mass,power,vmax,acc,brake,n,col, ...extra});
-// Calibrated on the project owner's 1 Hz GPS track of push-pull train 5242 (2026-12-25, Songshan to
-// Taitung). SERVICE: ordinary stopping rate, 50 km/h to a stand; the full brake is kept for trains
-// short of time. START: push-pulls gain only this much per second up to 60 km/h.
+// Stopping and starting below are calibrated on the project owner's 1 Hz GPS tracks of push-pulls
+// 5242, 128 and 129 and Puyuma 447 (2026-12-24 and 25). SERVICE is ordinary braking; the full brake
+// is kept for trains short of time. START: push-pulls gain only this much per second up to 60 km/h.
 export const MODELS={
  EMU500:make(162.22,2000,110,.8,.788889,4,3,{capacity:720}),
  EMU500_8:make(324.44,4000,110,.8,.788889,8,3,{capacity:1440}),
@@ -14,7 +14,9 @@ export const MODELS={
  EMU900:make(379.71,4000,130,.7,1.05,10,3,{capacity:1759}),
  EMU3000:make(461.33,4560,130,.7,1,12,3,{capacity:538}),
  TEMU1000:make(302.44,3040,130,1.88/3.6,1,8,0,{capacity:376}),
- TEMU2000:make(320.36,3520,130,1.84/3.6,1,8,1,{capacity:372}),
+ // Acceleration and power fitted to the owner's GPS track of train 447 (2026-12-25): 2.3 km/h/s and
+ // 4400 kW as driven, divided by the mean throttle. The rated figures (1.84, 3520) are too slow.
+ TEMU2000:make(320.36,5180,130,2.7/3.6,1,8,1,{capacity:372}),
  EMU1200:make(360,3000,130,.65,.8,9),
  EMU300:make(320,2500,130,.6,.8,9),
  E1000:make(648,4400,130,.62,.65,14,3,{force:400,pp:true,wm:84}),
@@ -86,9 +88,11 @@ export function modelLabel(schedule,type=schedule.type){
 }
 // Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
 const SERVICE=1.5/3.6,START={E1000:.8/3.6,E500_PP:.8/3.6}; // m/s²
+// Expresses slow for the station throat, run in, then brake (GPS of trains 128, 129, 447 and 5242).
+const PUSH_PULL=/^(E1000|E500_PP)$/,APPROACH={speed:60/3.6,metres:800},HEAVY_APPROACH={speed:55/3.6,metres:900},EXPRESS=/^(TEMU|EMU3000|E1000|E500_|DR3100)/;
 // Diesel trains, and those of an unknown kind, ignore the neutral sections.
 const DIESEL=new Set(['DR3100','DR2800','DR2900','DRC1000','R100_藍皮','UNKNOWN']);
-for(const [name,model] of Object.entries(MODELS))Object.assign(model,{service:SERVICE,start:START[name]??Infinity,electric:!DIESEL.has(name),length:model.n*20});
+for(const [name,model] of Object.entries(MODELS))Object.assign(model,{service:PUSH_PULL.test(name)?1/3.6:SERVICE,approach:PUSH_PULL.test(name)?HEAVY_APPROACH:EXPRESS.test(name)?APPROACH:null,start:START[name]??Infinity,electric:!DIESEL.has(name),length:model.n*20});
 export function passOffset(schedule,type=schedule.type){
  return modelsFor(schedule,type)[0]==='TEMU2000'?40:36;
 }

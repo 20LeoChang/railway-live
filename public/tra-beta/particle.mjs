@@ -27,10 +27,10 @@ export class Profile{
  powerless(x,length){const from=this.lastDead[clamp(Math.floor((x-this.start)/this.ds),0,this.n-1)];return x>=from&&x<from+DEAD+length;}
  envelope(model,stop,braking){
   // Braking capability bucket; backward speed envelope anticipates all restrictions + stopping.
-  const dec=Math.floor(braking*50)/50||.02,k=model.col+':'+model.vmax+':'+stop.x+':'+dec;
+  const dec=Math.floor(braking*50)/50||.02,k=model.col+':'+model.vmax+':'+(model.approach?.metres??0)+':'+stop.x+':'+dec;
   if(this.envelopes.has(k))return this.envelopes.get(k);
   const n=clamp(Math.ceil((stop.x-this.start)/this.ds),0,this.n-1),a=new Float32Array(n+1);a[n]=0;
-  for(let i=n-1;i>=0;i--){const remain=Math.min(this.ds,Math.max(0,stop.x-(this.start+i*this.ds)));a[i]=Math.min(model.vmax/3.6,this.limits[model.col][i],Math.sqrt(a[i+1]**2+2*dec*remain));}
+  for(let i=n-1;i>=0;i--){const remain=Math.min(this.ds,Math.max(0,stop.x-(this.start+i*this.ds)));a[i]=Math.min(model.vmax/3.6,this.limits[model.col][i],Math.sqrt(a[i+1]**2+2*dec*remain));if(model.approach&&stop.x-(this.start+i*this.ds)<=model.approach.metres)a[i]=Math.min(a[i],model.approach.speed);}
   if(this.envelopes.size>=96)this.envelopes.delete(this.envelopes.keys().next().value);this.envelopes.set(k,a);return a;
  }
  sample(x,model,stop,braking){
@@ -51,6 +51,12 @@ const LATE=5; // seconds a gentle stop may cost
 const BLOCKED=180; // seconds of delay added since the last record
 // Stations seen in live records. Many small ones never report, so none can be expected there.
 export const reporting=new Set();
+// Seconds a stop costs against running on at v: braking, and for expresses the slow run-in.
+function stoppingLoss(v,b,approach){
+ if(!approach||v<=approach.speed)return Math.min(45,v/(2*b));
+ const a=approach.speed,slow=approach.metres-a*a/(2*b),far=(v*v-a*a)/(2*b);
+ return Math.min(90,a/b+slow/a+(v-a)/b-(approach.metres+far)/v);
+}
 export class Ensemble{
  constructor(route,section,obs,delay,type,now,{collect=false}={}){
   this.route=route;this.p=new Profile(route,section);this.delay=delay*60;this.random=rng(hash(route.schedule.day+route.schedule.no+section));this.models=modelsFor(route.schedule,type);this.offset=passOffset(route.schedule,type);this.model=Array.from({length:N},(_,i)=>drawModel(this.models[i%this.models.length],this.random));
@@ -103,7 +109,7 @@ export class Ensemble{
    // Independent slowly varying driver preferences; OU updated every physical step.
    s.ou[i]+=(-s.ou[i]/45)*hdt+.012*Math.sqrt(hdt)*normal(r);
    s.ou[i]=clamp(s.ou[i],-.15,.15);
-   const needed=remaining/Math.max(1,remainTime-Math.min(45,v/(2*br*.84)));
+   const needed=remaining/Math.max(1,remainTime-stoppingLoss(v,br*.84,m.approach));
    let target=Math.min(prof.cap,Math.max(remainTime<25?1.2:.10,needed*(1.04+s.ou[i]))*(1.01+s.bias[i]*.03));
    // Variable coasting/hysteresis; each particle uses independent driver parameters.
    const drag=resistance(m,v,mass)+mass*9.80665*(grade+prof.curve); // mass tonnes, grade per mille => N

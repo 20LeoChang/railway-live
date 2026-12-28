@@ -124,6 +124,15 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
   let powered=0,crossed=0;while(electric.t<base/1000+640*60){electric.step();for(let i=0;i<256;i+=8)if(electric.state.v[i]>5&&p.powerless(electric.state.x[i],length)){crossed++;if(electric.state.phase[i]===0)powered++;}}
   assert(crossed>1000);assert.equal(powered,0);
  }
+ // Measured by GPS: a Puyuma takes 57 s from 1000 to 100 m before a stop, a push-pull 66 s.
+ for(const [type,least,most] of [['1107',50,64],['1108',58,74]]){
+  const run={day,no:'447',type,name:'自強'};
+  run.stops=minutes([[Object.values(data.stations).find(s=>s.name==='瑞穗').id,600],[Object.values(data.stations).find(s=>s.name==='光復').id,613.3]]);
+  const engine=new Ensemble(net.route(run),0,{id:run.stops[0].id,index:0,time:base+600*60000,stop:true},0,type,base/1000+36030),end=engine.p.stops[1].x,far=[],near=[];
+  while(engine.t<base/1000+36900){engine.step();for(let i=0;i<256;i+=8){if(engine.state.x[i]>=end-1000)far[i]??=engine.t;if(engine.state.x[i]>=end-100)near[i]??=engine.t;}}
+  const times=near.map((at,i)=>at-far[i]).filter(Number.isFinite).sort((a,b)=>a-b),middle=times[times.length>>1];
+  assert(times.length===32&&middle>=least&&middle<=most,type+' '+middle);
+ }
  assert(!MODELS.DR3100.electric&&!MODELS['R100_藍皮'].electric&&MODELS.EMU900.electric);
  // Main-line services through a junction and manual choices are unaffected.
  assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
