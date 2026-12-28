@@ -134,6 +134,15 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
   const times=near.map((at,i)=>at-far[i]).filter(Number.isFinite).sort((a,b)=>a-b),middle=times[times.length>>1];
   assert(times.length===32&&middle>=least&&middle<=most,no+' '+type+' '+middle);
  }
+ // Downhill with time in hand, a train holds its speed instead of coasting faster and arriving early.
+ // Breezy Blue 5899 on 2026-12-28 passed Fangye at 11:08:56 and reached Dawu at 11:31:01.
+ {
+  const run={day,no:'5899',type:'1150',name:'普快',stops:minutes([['5120',625],['5190',693],['6000',812]])},path=net.route(run),pass=path.visits.find(v=>v.id==='5170'),dawu=path.visits.find(v=>v.id==='5190').index,at=base+(11*3600+8*60+56)*1000;
+  const engine=new Ensemble(path,0,{id:'5170',index:pass.index,time:at,stop:false},0,'1150',at/1000);let fastest=0;
+  while(engine.t<base/1000+694*60){engine.step(.1);fastest=Math.max(fastest,engine.result().speed);}
+  const arrived=Array.from(engine.events.get(dawu)).sort((a,b)=>a-b)[128]-base/1000;
+  assert(fastest<85&&Math.abs(arrived-(11*3600+31*60+1))<90,'downhill '+fastest+' '+arrived);
+ }
  assert(!MODELS.DR3100.electric&&!MODELS['R100_藍皮'].electric&&MODELS.EMU900.electric);
  // Main-line services through a junction and manual choices are unaffected.
  assert(modelsFor(service('3999',[['4220',600],['4270',615],['4290',622]])).length>1);
