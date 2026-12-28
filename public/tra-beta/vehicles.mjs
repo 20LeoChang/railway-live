@@ -3,8 +3,8 @@ import {groups} from './assignments.mjs';
 // mass (t), power (kW), vmax(km/h), nominal acceleration/brake (m/s²), number of vehicles.
 const make=(mass,power,vmax,acc,brake,n,col=3,extra={})=>({mass,power,vmax,acc,brake,n,col, ...extra});
 // Stopping and starting below are calibrated on the project owner's 1 Hz GPS tracks of push-pulls
-// 5242, 128 and 129 and Puyuma 447 (2026-12-24 and 25). SERVICE is ordinary braking; the full brake
-// is kept for trains short of time. START: push-pulls gain only this much per second up to 60 km/h.
+// 5242 (E1000), 128 and 129 (E500) and Puyuma 447 (2026-12-24 and 25). SERVICE is ordinary braking; the full brake
+// is kept for trains short of time. start: push-pulls gain only this much per second up to 60 km/h.
 export const MODELS={
  EMU500:make(162.22,2000,110,.8,.788889,4,3,{capacity:720}),
  EMU500_8:make(324.44,4000,110,.8,.788889,8,3,{capacity:1440}),
@@ -44,7 +44,7 @@ export function drawModel(name,random){
  return {...base,mass:78+coaches.reduce((sum,coach)=>sum+coach[1],0),n:1+coaches.length,length:20*(1+coaches.length),capacity:coaches.reduce((sum,coach)=>sum+coach[2],0),coaches:coaches.map(coach=>coach[0])};
 }
 const byID={'1101':'TEMU1000','1107':'TEMU2000','110G':'EMU3000','110H':'EMU3000','110K':'EMU3000','110M':'EMU3000','1103':'DR3100','110F':'DR3100','110D':'DR2800','110E':'DR2900','110B':'EMU1200','110C':'EMU300'};
-const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182']);
+const pp=new Set(['1102','1108','1109','110A']),e1000=new Set(['113','119','130','130B','158','182','5242']);
 const rosterModels={'500':['EMU500_8'],'500x4':['EMU500'],'700':['EMU700'],'800':['EMU800'],'900':['EMU900'],'500600':['EMU500','EMU600']};
 // Services outside the rosters, confirmed by the user by number range.
 const numberRules=[[/^1[12]\d\d$/,['EMU900']],[/^45\d\d$/,['EMU500']],[/^(6629|6630|6676|6677)$/,['EMU500']]];
@@ -86,13 +86,16 @@ export function modelLabel(schedule,type=schedule.type){
  const models=modelsFor(schedule,type),names=[...new Set(models.map(model=>displayNames[model]??model))];
  return models.includes('UNKNOWN')||names.length>3?'車型未確認':names.join('／');
 }
-// Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
-const SERVICE=1.5/3.6,START={E1000:.8/3.6,E500_PP:.8/3.6}; // m/s²
-// Expresses slow for the station throat, run in, then brake (GPS of trains 128, 129, 447 and 5242).
-const PUSH_PULL=/^(E1000|E500_PP)$/,APPROACH={speed:60/3.6,metres:800},HEAVY_APPROACH={speed:55/3.6,metres:900},EXPRESS=/^(TEMU|EMU3000|E1000|E500_|DR3100)/;
+// approach: expresses slow for the station throat, run in, then brake.
+const SERVICE=1.5/3.6,EXPRESS=/^(TEMU|EMU3000|E500_|DR3100)/,APPROACH={speed:60/3.6,metres:800};
+const MEASURED={
+ E1000:{start:.6/3.6,service:1.3/3.6,approach:APPROACH}, // 5242
+ E500_PP:{start:1/3.6,service:.8/3.6,approach:{speed:50/3.6,metres:1000}} // 128, 129
+}; // m/s², m/s, m
 // Diesel trains, and those of an unknown kind, ignore the neutral sections.
 const DIESEL=new Set(['DR3100','DR2800','DR2900','DRC1000','R100_藍皮','UNKNOWN']);
-for(const [name,model] of Object.entries(MODELS))Object.assign(model,{service:PUSH_PULL.test(name)?1/3.6:SERVICE,approach:PUSH_PULL.test(name)?HEAVY_APPROACH:EXPRESS.test(name)?APPROACH:null,start:START[name]??Infinity,electric:!DIESEL.has(name),length:model.n*20});
+for(const [name,model] of Object.entries(MODELS))Object.assign(model,{service:SERVICE,start:Infinity,approach:EXPRESS.test(name)?APPROACH:null,...MEASURED[name],electric:!DIESEL.has(name),length:model.n*20});
+// Seconds by which a CTC record trails the actual pass at a non-stop station (field observations).
 export function passOffset(schedule,type=schedule.type){
  return modelsFor(schedule,type)[0]==='TEMU2000'?40:36;
 }
