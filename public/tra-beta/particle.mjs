@@ -117,7 +117,9 @@ export class Ensemble{
    let desired=0,phase=s.phase[i],urgent=v>prof.cap+Math.min(.1,prof.cap*.08),stopDistance=v*v/(2*Math.max(.15,br));
    if(urgent||remaining<stopDistance+v*hdt+1){phase=3;desired=-Math.min(br,Math.max(.15,(v*v)/(2*Math.max(.01,remaining)),(v-prof.cap)*.9));}
    else if(v<target-(phase===2?1.5:.5)&&s.phaseAge[i]>1){phase=0;desired=Math.min(power,(target-v)*.7);}
-   else if(remainTime>0&&v>needed*(1.03+s.ou[i])&&v>5){phase=2;desired=passive;}
+   // Ahead of time, coast. Breezy Blue holds its speed downhill with a light brake; records of
+   // 2026-12-28 show other trains do let it build up, so they coast freely.
+   else if(remainTime>0&&v>needed*(1.03+s.ou[i])&&v>5){phase=2;desired=m.holdsDownhill?Math.min(passive,0):passive;}
    else if(v>target+Math.min(.6,target*.15+.035)){phase=3;desired=-Math.min(br,(v-target)*.4);}
    else{phase=1;desired=clamp((target-v)*.5,Math.min(passive,0),Math.max(power,0));}
    if(v>.03&&remaining<Math.max(.004,v*v/(2*br)+v*hdt*.35)){phase=3;desired=-Math.min(br,Math.max(.05,v*v/(2*Math.max(remaining,.001))));}
