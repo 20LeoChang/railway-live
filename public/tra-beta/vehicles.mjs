@@ -24,8 +24,9 @@ export const MODELS={
  DR2900:make(340,1500,120,.5,.7,9,3),
  DRC1000:make(135,990,110,.55,.8,3,3),
  // Breezy Blue: an R100 diesel and four or five old coaches. The figures here are for an average
- // set; drawModel() gives each simulated train its own formation. 1650 hp at an assumed 82 % to the rail.
- 'R100_藍皮':make(217,1040,100,.4,.65,5.5,2,{force:148.9,pp:true,wm:78,capacity:293,blue:true}),
+ // set; drawModel() gives each simulated train its own formation. 1500 hp reaches the
+ // main generator (1650 hp engine) and EMD gives about 82 % from there to the rail: 917 kW.
+ 'R100_藍皮':make(217,946,100,.4,.65,5.5,2,{force:148.9,pp:true,wm:78,capacity:293,blue:true}),
  UNKNOWN:make(350,2500,110,.5,.7,8,2)
 };
 // [type, tare (t), seats, coaches available]; TP32850 and TPK32850 seats are assumed.
