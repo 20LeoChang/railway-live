@@ -12,6 +12,7 @@ import {nextCall,withLateness} from '../public/tra-beta/lateness.mjs';
 import {placeText,rowProgress,trainLeg} from '../public/tra-beta/leg.mjs';
 import {advance,leavesBetween,retarget} from '../public/tra-beta/pids-flaps.mjs';
 import {announcement,placeDrum,remarkLeaves} from '../public/tra-beta/pids-looks.mjs';
+import {openLive} from '../public/tra-beta/live.mjs';
 import {departures,lingering,statusText,viaLine} from '../public/tra-beta/pids.mjs';
 import {ingest} from '../src/tra-ingest.mjs';
 import {TraCache} from '../src/tra.mjs';
@@ -143,6 +144,24 @@ f=ingest(f,raw('1080',ts+360000),[s],ts+360000);assert.equal(f.trains[k].hidden,
   const arrived=Array.from(engine.events.get(dawu)).sort((a,b)=>a-b)[128]-base/1000;
   assert(fastest<85&&Math.abs(arrived-(11*3600+31*60+1))<90,'downhill '+fastest+' '+arrived);
   assert.deepEqual(Object.keys(MODELS).filter(name=>MODELS[name].holdsDownhill),['R100_藍皮']);
+ }
+ // A minute more delay between stations slows a running train; it neither stops nor jumps, and
+ // still arrives at the new time. A minute less speeds it up the same way.
+ for(const change of [1,-1]){
+  const run={day,no:'129',type:'1108',name:'自強',stops:minutes([['1080',600],['1210',635]])},path=net.route(run),record={id:'1080',index:0,time:base+600*60000,stop:true,reportedDelay:1};
+  const engine=new Ensemble(path,0,record,1,'1108',base/1000+601*60);engine.advance(base/1000+608*60);
+  const before=engine.result();assert(before.speed>30);engine.assimilate(record,1+change,base/1000+608*60);
+  let last=before.x;for(let t=base/1000+608*60+1;t<=base/1000+611*60;t++){engine.advance(t);const shown=engine.result(t);assert(shown.speed>20&&shown.x>=last&&shown.x-last<45,change+' '+shown.speed+' '+(shown.x-last));last=shown.x;}
+  const terminal=path.visits.at(-1).index;while(engine.t<base/1000+642*60&&!engine.events.get(terminal)?.every(Number.isFinite))engine.advance(engine.t+5);
+  const late=Array.from(engine.events.get(terminal)??[]).sort((a,b)=>a-b)[128]-(base/1000+(636+change)*60);
+  assert(Math.abs(late)<60,'new arrival '+change+' '+late);
+ }
+ // Five minutes more at once: the train jumps to its new place and keeps running.
+ {
+  const run={day,no:'129',type:'1108',name:'自強',stops:minutes([['1080',600],['1210',635]])},record={id:'1080',index:0,time:base+600*60000,stop:true};
+  const engine=new Ensemble(net.route(run),0,record,1,'1108',base/1000+601*60);engine.advance(base/1000+612*60);
+  const before=engine.result();engine.assimilate(record,6,base/1000+612*60);engine.advance(base/1000+612*60);
+  const after=engine.result();assert(before.x-after.x>1000&&after.speed>20,'jump '+(before.x-after.x)+' '+after.speed);
  }
  assert(!MODELS.DR3100.electric&&!MODELS['R100_藍皮'].electric&&MODELS.EMU900.electric);
  // Main-line services through a junction and manual choices are unaffected.
@@ -524,3 +543,22 @@ try{
  await worker.scheduled({scheduledTime:600000},env,{waitUntil:p=>cron.push(p)});await Promise.all(cron);assert.equal(tra,2);assert.equal(metro,1);
 }finally{globalThis.fetch=realFetch;Date.now=realNow;}
 console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro watchdog preserved');
+
+{
+ // A stream that closed for good or went silent is opened again; a healthy one is left alone.
+ let clock=0,lost=0;const opened=[];
+ class Source{constructor(){opened.push(this);this.readyState=1;}close(){this.readyState=2;}}
+ const live=openLive('/x',event=>event.data!=='old',()=>lost++,{Source,now:()=>clock});
+ const run=(seconds,data)=>{for(let i=0;i<seconds;i++){clock+=1000;if(data)opened.at(-1).onmessage({data});live.check();}};
+ run(60,'frame');assert.equal(opened.length,1);
+ opened[0].readyState=2;opened[0].onerror();assert.equal(lost,1);run(6);assert.equal(opened.length,2);
+ run(60,'frame');assert.equal(opened.length,2);
+ run(21);assert.equal(opened.length,3);
+ // While nothing is sent at all, it settles at one attempt a minute.
+ run(600);const tries=opened.length;assert(tries>10&&tries<16,String(tries));
+ run(60,'old');assert.equal(opened.length,tries+1);
+ clock+=6000;live.wake();assert.equal(opened.length,tries+2);clock+=1000;live.wake();assert.equal(opened.length,tries+2);
+ assert.equal(statusText({state:'later',delay:null}),'準點');assert.equal(statusText({state:'later',delay:null},false),'無資料');assert.equal(statusText({terminates:true},false),'不載客');
+ assert.deepEqual(remarkLeaves({state:'later',late:null,live:false}),['','','','','']);
+ console.log('PASS live stream reconnects after a refusal or silence, no train called on time without data');
+}

@@ -3,6 +3,7 @@ import {timetableRows} from './timetable.mjs';
 import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
+import {openLive} from './live.mjs';
 import {installPids} from './pids.mjs';
 import {LOOKS,chooseLook,currentLook} from './pids-looks.mjs';
 import {withLateness} from './lateness.mjs';
@@ -27,7 +28,7 @@ function carSummary(edit){
   :edit?.carModel;
 }
 export async function install(bridge){
- let network,graph,source,positions=[],layer,routeLayer,lastFrame=0;
+ let network,graph,positions=[],layer,routeLayer,lastFrame=0;
  const routeCache=new Map(), histories=new Map();
  const plans=new Map();
  let planner=null;
@@ -65,7 +66,7 @@ export async function install(bridge){
  installAdmin(bridge.more,timetable);
  const location=installLocation(bridge);
  const pids=installPids({
-  schedules:()=>schedules.values(),positions:()=>positions,network:()=>network,route:schedule=>graph.route(schedule),name:id=>name(id),
+  schedules:()=>schedules.values(),positions:()=>positions,live:()=>Date.now()-lastFrame<180000,network:()=>network,route:schedule=>graph.route(schedule),name:id=>name(id),
   kind:({schedule,train})=>{const {kind,color}=identity(train??{...schedule,model:modelsFor(schedule)[0]},schedule.override);return {name:kind,color};},
   open:key=>select(key,true),
  });
@@ -240,10 +241,9 @@ export async function install(bridge){
   if(!bridge.map())bridge.initMap?.();
   location.resume();
   draw();
-  source=new EventSource('/api/tra-positions');
-  source.onmessage=e=>{
+  const live=openLive('/api/tra-positions',e=>{
    const frame=JSON.parse(e.data),now=performance.now();
-   if(Date.now()-frame.publishedAt>15000)return;
+   if(Date.now()-frame.publishedAt>15000)return false;
    const previous=new Map(positions.map(t=>[t.key,t]));
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
@@ -262,9 +262,11 @@ export async function install(bridge){
    if(frame.scheduleRevision&&frame.scheduleRevision!==loadedRevision)timetable();
    setStatus(positions.length+' 列'+(frame.pending?'｜推演中 '+frame.pending:'')+(Date.now()-frame.sourceAt>180000?'｜臺鐵資料中斷，依時刻表推算':''));
    draw();renderList();bridge.refreshTRA();
-  };
-  source.onerror=()=>setStatus('位置連線中斷，正在重新連線');
+  },()=>setStatus('位置連線中斷，正在重新連線'));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)live.wake();});
+  addEventListener('online',live.wake);
   setInterval(()=>{
+   live.check();
    if(lastFrame&&Date.now()-lastFrame>15000){
     setStatus('等待 Mac mini 回傳');
     if(Date.now()-lastFrame>180000&&positions.length){positions=[];motion.clear();draw();renderList();bridge.refreshTRA();}
