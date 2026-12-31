@@ -3,7 +3,7 @@ import {timetableRows} from './timetable.mjs';
 import {Network,dateKey,dateStart} from './routing.mjs';
 import {installLocation} from './location.mjs';
 import {modelLabel,modelsFor} from './vehicles.mjs';
-import {openLive} from './live.mjs';
+import {openLive,easeSpeed} from './live.mjs';
 import {installPids} from './pids.mjs';
 import {LOOKS,chooseLook,currentLook} from './pids-looks.mjs';
 import {withLateness} from './lateness.mjs';
@@ -170,7 +170,7 @@ export async function install(bridge){
      edit.frontUnit?'前端車頭 '+edit.frontUnit:null,
      carSummary(edit),edit.rearUnit?'後端車頭 '+edit.rearUnit:null,
      edit.consist,edit.carCount?edit.carCount+' 輛':null].filter(Boolean).join(' · '):'',
-    model:schedule?modelLabel(schedule,t.type):'',speed:t.speed,delay:t.idle||t.delayKnown===false?null:t.delay*60,label:t.idle?t.status:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
+    model:schedule?modelLabel(schedule,t.type):'',speed:t.shownSpeed??t.speed,delay:t.idle||t.delayKnown===false?null:t.delay*60,label:t.idle?t.status:label(t),ids,plan,passState:passPlan?.state,progress,stationName:name,ll:marker?[marker.lat,marker.lng]:t.ll};
   },detail);
  }
  // A train without a position: not departed, finished, or missing from the live data.
@@ -248,7 +248,8 @@ export async function install(bridge){
    const pending=(frame.pendingKeys??[]).map(key=>previous.get(key))
     .filter(t=>t&&Date.now()-t.lastSeen<180000);
    positions=[...frame.positions,...pending].filter(t=>!(t.finished&&!t.to&&t.from===t.dest))
-    .map(t=>withLateness(schedules.get(t.key),t,Date.now()/1000));
+    .map(t=>withLateness(schedules.get(t.key),t,Date.now()/1000))
+    .map(t=>({...t,shownSpeed:easeSpeed(previous.get(t.key)?.shownSpeed,t.speed,(Date.now()-lastFrame)/1000)}));
    for(const key of histories.keys())if(key!==openedKey&&!positions.some(t=>t.key===key))histories.delete(key);
    motion.clear();
    for(const t of positions){
