@@ -193778,6 +193778,7 @@ function advanceDisplay(t, now) {
     while (d.last < until - 0.01) {
         const dt = Math.min(0.1, (until - d.last) / 1000);
         const time = d.last + dt * 1000;
+        const xBefore = d.x;
         const sample = samplePhase(t, d.x);
         const p = sample.p;
         if (p.station) {
@@ -193794,6 +193795,8 @@ function advanceDisplay(t, now) {
             // Actual physics seconds, not an ETA-dependent speed multiplier.
             d.x = Math.min(t.route.arr[t.route.ids.indexOf(p.b)], d.x + dt * p.run / sample.modelTime * highMotionRate222(sample,d.rate));
         }
+        // Without countdowns, wait at the next station until its report arrives.
+        if (t.crowdOnly && d.x > t.capX) d.x = Math.max(xBefore, t.capX);
         d.last = time;
     }
     return d;
@@ -195699,6 +195702,7 @@ const parseNamed21 = parseRaw;
 const rawAxis20 = rawAxis;
 rawAxis = function(t,now) {
     if(t._holdOrigin) return -0.001;
+    if(t.crowdOnly) return Math.min(t.capX,t.x+Math.max(0,Math.min(45,(now-t._time)/1000)));
     if(Number.isFinite(t._departAt) && now<t._departAt) return -0.001;
     if(Number.isFinite(t._departAt) && t.x< t.route.arr[1])
         return Math.max(-0.001,(Math.min(now,t._time+45000)-t._departAt)/1000);
