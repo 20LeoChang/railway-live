@@ -84,3 +84,16 @@ const late=run("regionalStation22('late','A','UP',4001000,4001000)");
 assert.ok(late&&late.speed>0,'old departure station does not reset running train');
 assert.equal(run('motionRate222(60,50,1.5,80)'),1.15);
 console.log('PASS old station packet, 15 percent limit');
+// A paused page must not keep the time it missed as a permanent delay (BL217, 2026-12-31).
+harness.phase=()=>({a:'A',b:'B'});harness.advanceDisplay=(t,now)=>({...t._display,x:t._display.x+(Math.min(now,t._time+45000)-t._display.last)/1000});
+const carry=(display,oldTime,time,x,rebase)=>{harness.args={display,oldTime,time,x,rebase};return run("(()=>{const r={name:'r',ids:['A','B'],arr:[0,1000]},o=args,old={route:r,_time:o.oldTime,observations:[],_display:o.display},t={route:r,_time:o.time,x:o.x,observations:[]};carryDisplay(old,t,o.time,o.rebase);return t._display})()");};
+assert.equal(carry({x:100,last:0,rate:1},0,180000,280,false).x,280,'missed three minutes realigns');
+assert.equal(carry({x:100,last:0,rate:1},0,15000,200,true).x,200,'resume realigns');
+const steady=carry({x:100,last:0,rate:1},0,15000,120,false);
+assert.equal(steady.x,115,'small error stays continuous');assert.ok(steady.rate>1);
+const first=carry({x:100,last:0,rate:1},0,15000,175,false);
+assert.equal(first.x,115,'one odd packet does not jump');
+assert.equal(carry(first,15000,30000,190,false).x,190,'second late packet realigns');
+const ahead=carry({x:100,last:0,rate:1,off:-1,votes:5},0,15000,60,false);
+assert.equal(ahead.x,115,'moderate lead never jumps backward');
+console.log('PASS paused page realigns, isolated packets stay continuous');
