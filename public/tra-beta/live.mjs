@@ -32,3 +32,12 @@ export function openLive(url, receive, lost, {Source = EventSource, now = Date.n
  connect();
  return {check, wake};
 }
+
+// The shown speed follows the model's: it jumps when the model is corrected or another particle
+// takes over, faster than any train can brake or accelerate. km/h per second.
+const SPEED_STEP = 5;
+export function easeSpeed(shown, speed, seconds) {
+ if (!Number.isFinite(shown) || !Number.isFinite(speed) || !(seconds < 5)) return speed;
+ const step = SPEED_STEP * Math.max(0, seconds);
+ return Math.min(shown + step, Math.max(shown - step, speed));
+}

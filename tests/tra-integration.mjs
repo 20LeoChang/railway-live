@@ -562,3 +562,13 @@ console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro 
  assert.deepEqual(remarkLeaves({state:'later',late:null,live:false}),['','','','','']);
  console.log('PASS live stream reconnects after a refusal or silence, no train called on time without data');
 }
+
+{
+ const {easeSpeed} = await import('../public/tra-beta/live.mjs');
+ assert.equal(easeSpeed(100, 70, 1), 95);
+ assert.equal(easeSpeed(20, 98, 1), 25);
+ assert.equal(easeSpeed(72, 70, 1), 70);
+ assert.equal(easeSpeed(undefined, 70, 1), 70);
+ assert.equal(easeSpeed(100, 0, 60), 0);
+ console.log('PASS shown speed changes at most 5 km/h a second');
+}
