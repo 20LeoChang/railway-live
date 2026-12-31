@@ -203,6 +203,41 @@ function guardOrigins(list,raw,sourceAt){
  for(const [k,v] of originReservations)if(sourceAt-v.until>1800000)originReservations.delete(k);
 }
 
+// 北捷 can suspend a whole line's countdowns (crowd control, e.g. New Year's Eve)
+// while still reporting the last station of every train with its crowding.
+// Those reports arrive about 16 s after the train stops (256 reports, 2026-12-31).
+const CROWD_DELAY=16, CROWD_MAX_AGE=240;
+const CROWD_NOTE='北捷暫停到站倒數，改用車廂到站紀錄推估，誤差較大';
+function crowdTracks(raw,located,old,sourceAt){
+ const known=new Set(located.map(key)),out=[];
+ for(const line of ['R','BL','G','O']){
+  const cars=raw.getCarWeightByInfoEx.filter(c=>lineOf(c.TrainNumber)===line&&consistKey(c.CN1)&&
+     sourceAt-stamp(c.utime)<=CROWD_MAX_AGE*1000&&stamp(c.utime)<=sourceAt+15000);
+  // Only when countdowns cannot account for most of the line; otherwise an
+  // unlisted train is more likely out of service than hidden.
+  if(cars.length<3||located.filter(t=>t.line===line).length*2>=cars.length)continue;
+  for(const c of cars){
+   const no=String(c.TrainNumber),k=line+':'+no,direction=String(c.CID)==='2'?'UP':String(c.CID)==='1'?'DOWN':null;
+   if(!direction||known.has(k)||cars.filter(a=>String(a.TrainNumber)===no).length!==1)continue;
+   const prev=old.get(k),same=prev&&prev.direction===direction&&consistKey(prev.consist)===consistKey(c.CN1)&&prev.route.ids.includes(c.StationID);
+   const r=same?prev.route:D.patterns.filter(r=>r.line===line&&r.direction===direction&&!r.name.includes('補充')&&r.ids.includes(c.StationID)).sort((a,b)=>b.ids.length-a.ids.length)[0];
+   if(!r)continue;
+   const i=r.ids.indexOf(c.StationID),last=r.ids.length-1,at=stamp(c.utime);
+   if(i===last)continue; // terminated; reappears with its next direction
+   // Never run past the next station before that station has been reported.
+   const cap=r.arr[i+1]+(i+1===last?0:Math.min(CROWD_DELAY,(r.dwell[r.ids[i+1]]||0)-1)),hold=i===0;
+   const x=hold?-.001:Math.min(cap,r.arr[i]+CROWD_DELAY+Math.max(0,sourceAt-at)/1000),p=phase(r,x);
+   const raw0={TrainNumber:no,StationName:nameOf(c.StationID),DestinationName:nameOf(r.dest),CountDown:'車廂到站紀錄',NowDateTime:c.utime};
+   out.push({line,trainNo:no,consist:c.CN1,carType:typeOf(c.CN1),stationId:p.station||p.a,stationName:nameOf(p.station||p.a),
+    direction,destination:nameOf(r.dest),destId:r.dest,_time:sourceAt,exactSource:'車廂到站紀錄推估',route:r,x,capX:cap,crowdOnly:true,
+    anchor:{id:c.StationID,dest:r.dest,ts:at,sec:null,raw:raw0},observations:[],spread:0,routeAmbiguous:false,enter:false,directionConflict:false,
+    carStation:c.StationID,carTime:at,loads:[1,2,3,4,5,6].map(n=>+c['Cart'+n+'L']),...(hold?{_holdOrigin:true}:{}),
+    schedule:{status:'none',c:null,day:ttDay(sourceAt,line),matchVersion:ORIGIN_MATCH_VERSION,reason:CROWD_NOTE}});
+  }
+ }
+ return out;
+}
+
 const ttState=new Map();
 const TTINDEX=new Map();
 for(const g of TT.groups){let [rid,dir,dest,tag,ids,trips]=g;let k=[rid.split('-')[0],dir,dest,tag].join('|');let a=TTINDEX.get(k)||[];a.push({rid,dir,dest,tag,ids,trips});TTINDEX.set(k,a);}
@@ -460,5 +495,5 @@ if(saved){
   // a new origin departure crossing, but its guessed timetable is never trusted.
   if(!verified)for(let [k,t] of history){let day=ttDay(t._time,t.line);ttState.set(k,{t,day:day.day,tag:day.tag,matchVersion:ORIGIN_MATCH_VERSION,locked:null,originDeparture:null,originAttempted:false,method:null});}
 }
-return {update(raw,sourceAt,pages={}){let j=fuseCorner(raw,parseRaw(raw),sourceAt,pages);let old=history;let fresh=j.out.filter(t=>t._time>=(old.get(key(t))?._time??0)&&sourceAt-t._time<=45000);let newKeys=new Set(fresh.map(key));let cars=new Map(raw.getCarWeightByInfoEx.map(c=>[c.TrainNumber,c]));let retained=[];for(let [k,t] of old){if(newKeys.has(k)||sourceAt>validUntil(t))continue;let c=cars.get(t.trainNo);if(c&&stamp(c.utime)>t._time&&((t.consist!=='—'&&c.CN1!==t.consist)||c.CID!==(t.direction==='UP'?'2':'1'))){ttState.delete(k);continue;}retained.push(t);}guardOrigins(fresh,raw,sourceAt);ttUpdate(fresh,retained,sourceAt);history=new Map([...fresh,...retained].map(t=>[key(t),t]));return {tracking:compact([...history.values()]),states:compact([...ttState]),summary,located:fresh.length,retained:retained.length,matchVersion:ORIGIN_MATCH_VERSION,lastMatchSourceAt,originSequences:compact([...originSequences]),claimedSchedules:compact([...claimedSchedules]),originWait:compact([...originWait]),originReservations:compact([...originReservations])};}};
+return {update(raw,sourceAt,pages={}){let j=fuseCorner(raw,parseRaw(raw),sourceAt,pages);let old=history;let fresh=j.out.filter(t=>t._time>=(old.get(key(t))?._time??0)&&sourceAt-t._time<=45000);let newKeys=new Set(fresh.map(key));let cars=new Map(raw.getCarWeightByInfoEx.map(c=>[c.TrainNumber,c]));let retained=[];for(let [k,t] of old){if(newKeys.has(k)||sourceAt>validUntil(t))continue;let c=cars.get(t.trainNo);if(c&&stamp(c.utime)>t._time&&((t.consist!=='—'&&c.CN1!==t.consist)||c.CID!==(t.direction==='UP'?'2':'1'))){ttState.delete(k);continue;}retained.push(t);}guardOrigins(fresh,raw,sourceAt);const crowd=crowdTracks(raw,fresh,old,sourceAt),crowdKeys=new Set(crowd.map(key));retained=retained.filter(t=>!t.crowdOnly&&!crowdKeys.has(key(t)));ttUpdate(fresh,retained,sourceAt);history=new Map([...fresh,...crowd,...retained].map(t=>[key(t),t]));return {tracking:compact([...history.values()]),states:compact([...ttState]),summary,located:fresh.length+crowd.length,crowdOnly:crowd.length,retained:retained.length,matchVersion:ORIGIN_MATCH_VERSION,lastMatchSourceAt,originSequences:compact([...originSequences]),claimedSchedules:compact([...claimedSchedules]),originWait:compact([...originWait]),originReservations:compact([...originReservations])};}};
 }

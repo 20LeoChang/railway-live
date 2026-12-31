@@ -193409,7 +193409,7 @@ function ingestRaw(raw, { rebase = false, serverTracking = null, serverSummary =
             continue;
         }
         if (old && (!rebase || old._holdOrigin || old.direction !== t.direction || authoritative))
-            guarded222("carry:"+k,()=>carryDisplay(old,t,now));
+            guarded222("carry:"+k,()=>carryDisplay(old,t,now,rebase));
         if(!t._accepted226){t._accepted226={};for(const o of t.observations||[])if(Number.isFinite(o.sec))t._accepted226[o.id]=acceptCountdown226(null,o.sec,o.ts,now);}
         fresh.push(t);
         seen.add(k);
@@ -193736,7 +193736,9 @@ function acceptCountdown226(old, sec, ts, now){
     }
     return {sec,ts,at};
 }
-function carryDisplay(old,t,now){
+// Seconds the display may differ from the newest countdowns before it is realigned.
+const DISPLAY_LAG_LIMIT=30, DISPLAY_LEAD_LIMIT=90;
+function carryDisplay(old,t,now,rebase=false){
     delete t._pending;delete t._fallback;
     const at=Math.min(now,t._time+45000);
     const same=old?.route?.name===t.route?.name&&old?.direction===t.direction&&old?.destId===t.destId&&(!old?.journeyId||!t.journeyId||old.journeyId===t.journeyId);
@@ -193745,12 +193747,20 @@ function carryDisplay(old,t,now){
         for(const o of old.observations)if(Number.isFinite(o.sec)&&!accepted[o.id])accepted[o.id]=acceptCountdown226(null,o.sec,o.ts,now);
         for(const o of t.observations||[])if(Number.isFinite(o.sec)&&!o.minuteETA&&!o.derived)accepted[o.id]=acceptCountdown226(accepted[o.id],o.sec,o.ts,now);
         t._accepted226=accepted;
-        const prior=old._display?advanceDisplay(old,now):null;
+        // advanceDisplay stops 45 s after a packet. Time beyond that (locked phone,
+        // background tab) was never travelled, so continuing from there stays late.
+        const paused=rebase||now-old._time>45000;
+        const prior=old._display&&!paused?advanceDisplay(old,now):null;
         if(prior){
             const p=phase(t.route,prior.x), id=p.b||p.next, eta=accepted[id];
-            const target=eta?t.route.arr[t.route.ids.indexOf(id)]-(eta.at-now)/1000:prior.x;
+            const raw=rawAxis(t,at), gap=raw-prior.x;
+            const target=eta&&now-eta.ts<=45000?t.route.arr[t.route.ids.indexOf(id)]-(eta.at-now)/1000:raw;
             const error=target-prior.x;
-            t._display={...prior,last:at,rate:Math.abs(error)<=2?1:Math.max(.85,Math.min(1.15,1+error/60))};
+            // One odd packet never moves a train; two in a row on the same side do.
+            const off=gap>DISPLAY_LAG_LIMIT?1:gap<-DISPLAY_LEAD_LIMIT?-1:0;
+            const votes=off&&prior.off===off?(prior.votes||0)+1:off?1:0;
+            if(votes>=2){t._display={x:raw,last:at,rate:1,votes:0};return;}
+            t._display={...prior,last:at,off,votes,rate:Math.abs(error)<=2?1:Math.max(.85,Math.min(1.15,1+error/60))};
             t._massLock=old._massLock||(!p.station?{a:p.a,b:p.b,mass:old.weight?.mass||t.weight?.mass}:null);
             return;
         }
@@ -193768,6 +193778,7 @@ function advanceDisplay(t, now) {
     while (d.last < until - 0.01) {
         const dt = Math.min(0.1, (until - d.last) / 1000);
         const time = d.last + dt * 1000;
+        const xBefore = d.x;
         const sample = samplePhase(t, d.x);
         const p = sample.p;
         if (p.station) {
@@ -193784,6 +193795,8 @@ function advanceDisplay(t, now) {
             // Actual physics seconds, not an ETA-dependent speed multiplier.
             d.x = Math.min(t.route.arr[t.route.ids.indexOf(p.b)], d.x + dt * p.run / sample.modelTime * highMotionRate222(sample,d.rate));
         }
+        // Without countdowns, wait at the next station until its report arrives.
+        if (t.crowdOnly && d.x > t.capX) d.x = Math.max(xBefore, t.capX);
         d.last = time;
     }
     return d;
@@ -195689,6 +195702,7 @@ const parseNamed21 = parseRaw;
 const rawAxis20 = rawAxis;
 rawAxis = function(t,now) {
     if(t._holdOrigin) return -0.001;
+    if(t.crowdOnly) return Math.min(t.capX,t.x+Math.max(0,Math.min(45,(now-t._time)/1000)));
     if(Number.isFinite(t._departAt) && now<t._departAt) return -0.001;
     if(Number.isFinite(t._departAt) && t.x< t.route.arr[1])
         return Math.max(-0.001,(Math.min(now,t._time+45000)-t._departAt)/1000);
