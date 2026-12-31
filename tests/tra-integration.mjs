@@ -572,3 +572,29 @@ console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro 
  assert.equal(easeSpeed(100, 0, 60), 0);
  console.log('PASS shown speed changes at most 5 km/h a second');
 }
+
+{
+ const {follow} = await import('../public/tra-beta/follow.mjs');
+ const profile = {stops: [{id: 'a', x: 0}, {id: 'b', x: 10000}], locate: x => ({ll: [x, 0]})};
+ const at = (x, speed = 72) => ({x, speed, next: 'b', eta: 1, ll: [x, 0], finished: false});
+ const run = (from, model, seconds, speed) => {
+  let drawn = {x: from, at: 0}, out;
+  const path = [];
+  for (let t = 1; t <= seconds; t++) {
+   ({drawn, result: out} = follow(drawn, profile, at(model + speed / 3.6 * t, speed), t));
+   path.push(drawn.x);
+  }
+  return {path, out};
+ };
+ assert.equal(follow(undefined, profile, at(3000), 0).result.x, 3000);
+ assert.equal(follow({x: 100, at: 0}, profile, at(9000), 1).result.x, 9000, 'too far apart to drive');
+ for (const [from, model] of [[1000, 4000], [4000, 2500]]) {
+  const {path} = run(from, model, 600, 36);
+  path.reduce((a, b) => (assert.ok(b >= a && b - a <= 40, 'no jumps, never backwards'), b), from);
+  assert.ok(Math.abs(path.at(-1) - Math.min(10000, model + 6000)) < 50, 'catches the model');
+ }
+ assert.equal(run(10000, 8000, 30, 0).out.x, 10000, 'waits at a station');
+ assert.ok(run(5000, 3000, 30, 0).out.x > 5000, 'keeps rolling between stations');
+ assert.ok(run(9990, 3000, 300, 0).out.x <= 9995, 'does not roll through the next station');
+ console.log('PASS drawn train drives to the model instead of jumping');
+}
