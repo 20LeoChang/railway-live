@@ -196209,15 +196209,16 @@ extDetail=function(){
 // Preserve anonymous source rows; avoid periodic DOM replacement of the independent detail header.
 v1SetPage('map');
 $('live').click();
-// The previous URL aliases the current beta. The default remains 2.2.6.
+// 3.0 is the default. Links to any 3.0 beta open it; ?v=2.2.6 keeps the previous release.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31'].includes(requestedVersion)?'3.0beta32':requestedVersion;
-if(['3.0beta1','3.0beta32'].includes(traVersion)){
+const traVersion=requestedVersion===null||/^3\.0(beta([2-9]|[12]\d|3[0-2]))?$/.test(requestedVersion)?'3.0':requestedVersion;
+if(['3.0beta1','3.0'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
- document.querySelector('h1 small').textContent=traVersion;
+ document.querySelector('h1 small').textContent=traVersion==='3.0'?'v3.0':traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta32'){
+ if(traVersion==='3.0'){
   document.body.classList.add('railway-beta2');
+  const note=$('v1More').querySelector('p.muted');if(note)note.textContent=note.textContent.replace('v2.2.6','v3.0');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
   passButton.id='traPassing';passButton.type='button';passButton.textContent='通過站';passButton.hidden=true;
@@ -196306,6 +196307,7 @@ if(['3.0beta1','3.0beta32'].includes(traVersion)){
     const line=id.replace(/\d.*$/,'');
     return {id,name:nameOf(id),ll:s.lonlat?.slice().reverse(),line:C[line]?.[0]||line,color:C[line]?.[1]};
    }),
+   openRegion:region=>setRegion(region),
    openStation:id=>{
     if(/^(BR|Y)/.test(id)){
      setRegion('north');fusion.line=id.startsWith('BR')?'BR':'Y';
@@ -196316,6 +196318,6 @@ if(['3.0beta1','3.0beta32'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta32'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>

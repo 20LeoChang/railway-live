@@ -66,7 +66,7 @@ try:
  print('PASS Mac runner: local 256-particle computation, repeated upload and recovery after HTTP 503')
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for beta in [None,'3.0beta1','3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31','3.0beta32']:
+  for beta in ['2.2.6','3.0beta1',None,'3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31','3.0beta32']:
    page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1,geolocation={'longitude':121.464,'latitude':25.015},permissions=['geolocation'])
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    # Block internet to exercise real local fallback; default uses existing SVG.
@@ -82,8 +82,8 @@ try:
     page.wait_for_selector('#traBetaInfo:not([hidden])')
     assert '256/256' in page.locator('#traBetaInfo').inner_text()
     print('PASS mobile browser: real Web Worker, mock 129, marker, search, 256 particles, detail')
-   elif beta in ('3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31','3.0beta32'):
-    assert page.locator('h1 small').inner_text()=='3.0beta32'
+   elif beta in (None,'3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31','3.0beta32'):
+    assert page.locator('h1 small').inner_text()=='v3.0'
     page.wait_for_selector('.tra-icon .trainpin:text-is("4042")')
     assert page.locator('.tra-icon .trainpin:text-is("4041")').count()==0
     page.locator('[data-page="search"]').click()
@@ -115,7 +115,18 @@ try:
     page.wait_for_selector('[data-nearby] [data-station]')
     assert page.locator('[data-nearby] [data-station]').count()==5
     assert not page.locator('#regionTabs').is_visible()
-    if beta=='3.0beta32':
+    if beta is None:
+     for region in ('north','ty','tc','kh'):
+      page.locator('[data-region-board="'+region+'"]').click()
+      assert page.locator('#regionalArea').is_visible() and page.locator('#regionalStation').is_visible(),region
+      assert not page.locator('#coreArea').is_visible()
+      page.locator('.tra-metro-head button').click()
+      assert not page.locator('#regionalArea').is_visible()
+     page.locator('[data-region-board="kh"]').click()
+     page.locator('[data-page="map"]').click()
+     assert page.locator('#coreArea').is_visible() and not page.locator('#regionalArea').is_visible()
+     page.locator('[data-page="station"]').click()
+     print('PASS 3.0 region boards reachable and left again')
      assert not page.locator('#coreArea').is_visible()
      board_open=lambda:page.evaluate("!document.querySelector('#traPids').hidden")
      # A train that has not departed can be searched and opened, from the search page and from a board.
@@ -268,7 +279,7 @@ try:
    else:
     assert page.locator('#traBetaStatus').count()==0
     assert '2.2.6' in page.locator('h1').inner_text()
-    print('PASS browser default: 2.2.6 no beta UI')
+    print('PASS browser ?v=2.2.6: previous release, no beta UI')
    assert not errors,errors
    page.close()
   b.close()

@@ -8,6 +8,8 @@ const LINES = [
  ['臺東線', 'east', null, '7000'], ['北迴線', 'east', '7000', '7130'], ['宜蘭線', 'east', '7130', null], ['蘇澳支線', 'suao'],
  ['平溪線', 'pingxi'], ['深澳線', 'shenao'], ['內灣線', 'neiwan'], ['六家線', 'liujia'], ['集集線', 'jiji'], ['沙崙線', 'shalun'],
 ];
+// Systems without station positions: the original page's own boards.
+const REGIONS = [['north', '淡海、安坑輕軌與中運量'], ['ty', '桃園捷運'], ['tc', '臺中捷運'], ['kh', '高雄捷運']];
 const plain = text => String(text ?? '').toLowerCase().replaceAll('台', '臺');
 const isLight = color => {
  const [r, g, b] = (String(color).match(/^#(..)(..)(..)$/) ?? [0, 0, 0, 0]).slice(1).map(x => parseInt(x, 16));
@@ -29,7 +31,8 @@ export function installStations(bridge, {esc, network, schedules, positions, nam
   '<section class="panel" data-results hidden></section>' +
   '<div data-home><section class="panel"><div class="row spread"><h2>附近車站</h2><button type="button" id="traGps">重新定位</button></div><p id="traGpsStatus" role="status"></p><div data-nearby></div></section>' +
   '<section class="panel" data-recent-panel hidden><h2>最近看過</h2><div data-recent></div></section>' +
-  '<section class="panel"><h2>依路線找車站</h2><div data-lines></div></section></div></div>' +
+  '<section class="panel"><h2>依路線找車站</h2><div data-lines></div></section>' +
+  '<section class="panel" data-regions><h2>其他系統看板</h2>' + REGIONS.map(([id, label]) => '<button type="button" class="tra-station-row" data-region-board="' + id + '"><span class="tra-station-name"><b>' + label + '</b></span><span class="tra-station-more">›</span></button>').join('') + '</section></div></div>' +
   '<header class="tra-metro-head" hidden><button type="button">‹ 車站</button><b></b></header>';
  bridge.root.after(root);
  const find = selector => root.querySelector(selector);
@@ -111,6 +114,7 @@ export function installStations(bridge, {esc, network, schedules, positions, nam
   if (metro) find('.tra-metro-head b').textContent = metro.name;
   // The metro board below belongs to the original page and shows only for a chosen station.
   document.body.classList.toggle('tra-station-list', visible && !metro);
+  document.body.classList.toggle('tra-region-board', visible && Boolean(metro?.region));
  }
  function open(id) {
   const station = all().find(s => s.id === id);
@@ -122,10 +126,18 @@ export function installStations(bridge, {esc, network, schedules, positions, nam
   bridge.openStation(id);
   scrollTo(0, 0);
  }
+ function openRegion(id) {
+  metro = {name: REGIONS.find(([key]) => key === id)[1], region: id};
+  layout();
+  bridge.openRegion(id);
+  scrollTo(0, 0);
+ }
  function reset() { metro = null; layout(); render(); }
  root.onclick = event => {
   const station = event.target.closest('[data-station]'), filter = event.target.closest('[data-system]');
   if (station) open(station.dataset.station);
+  const board = event.target.closest('[data-region-board]');
+  if (board) openRegion(board.dataset.regionBoard);
   if (filter) {
    system = filter.dataset.system;
    for (const button of root.querySelectorAll('[data-system]')) button.setAttribute('aria-pressed', String(button === filter));
