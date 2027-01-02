@@ -96,6 +96,7 @@ body.tra-pids-open{overflow:hidden}
 @keyframes tra-pids-blink{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.tra-pids-row.arriving>span:nth-child(6){animation:none}}
 .railway-beta2.tra-station-list #coreArea,.railway-beta2.tra-station-list #regionalArea,.railway-beta2 #platformStation,.railway-beta2 #regionalStation{display:none}
+.railway-beta2.tra-region-board #regionalStation{display:inline-block}
 .railway-beta2 [data-trip-station]{cursor:pointer}
 .railway-beta2 [data-trip-station]:active{background:#0875af14}
 .railway-beta2 [data-trip-station] .v1StationName::after{content:"›";margin-left:auto;padding-left:8px;color:var(--muted);font-weight:400}
