@@ -42,7 +42,8 @@ function due(visits, visit) {
 export function overdue(route, record, reporting) {
  const visits = route.visits.filter(v => v.section === route.visits[record.index]?.section);
  const last = route.visits[record.index], next = visits.find(v => v.index > record.index && reporting.has(v.id));
- if (!last || !next || !Number.isFinite(record.time)) return null;
+ // TRA does not report a train finishing its run, so there is nothing to wait for at the terminus.
+ if (!last || !next || next.index === route.visits.at(-1).index || !Number.isFinite(record.time)) return null;
  const from = record.time / 1000;
  // An early train still waits for its departure time.
  const planned = dateStart(route.schedule.day) / 1000 + due(visits, next) + (record.reportedDelay ?? 0) * 60 - from;

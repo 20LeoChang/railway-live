@@ -18,7 +18,8 @@ export function nextCall(schedule, train) {
 export function withLateness(schedule, train, now) {
  const reported = train.reportedDelay ?? train.delay;
  const next = schedule && train.delayKnown !== false ? nextCall(schedule, train) : -1;
- if (next < 0) return {...train, reportedDelay: reported, delay: reported};
+ // No report comes from the terminus to end the lateness, so it is not grown there.
+ if (next < 0 || next === schedule.stops.length - 1) return {...train, reportedDelay: reported, delay: reported};
  const planned = dateStart(schedule.day) / 1000 + schedule.stops[next].arr;
  const late = now - planned - reported * 60 > OVERDUE ? Math.floor((now - planned) / 60) : reported;
  return {...train, reportedDelay: reported, delay: Math.max(reported, late)};
