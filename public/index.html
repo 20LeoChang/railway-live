@@ -196225,12 +196225,12 @@ v1SetPage('map');
 $('live').click();
 // The previous URL aliases the current beta. The default remains 2.2.6.
 const requestedVersion=new URLSearchParams(location.search).get('v');
-const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31'].includes(requestedVersion)?'3.0beta32':requestedVersion;
-if(['3.0beta1','3.0beta32'].includes(traVersion)){
+const traVersion=['3.0beta2','3.0beta3','3.0beta4','3.0beta5','3.0beta6','3.0beta7','3.0beta8','3.0beta9','3.0beta10','3.0beta11','3.0beta12','3.0beta13','3.0beta14','3.0beta15','3.0beta16','3.0beta17','3.0beta18','3.0beta19','3.0beta20','3.0beta21','3.0beta22','3.0beta23','3.0beta24','3.0beta25','3.0beta26','3.0beta27','3.0beta28','3.0beta29','3.0beta30','3.0beta31','3.0beta32'].includes(requestedVersion)?'3.0beta33':requestedVersion;
+if(['3.0beta1','3.0beta33'].includes(traVersion)){
  const css=document.createElement('link');css.rel='stylesheet';css.href='/tra-beta/style.css';document.head.append(css);
  document.querySelector('h1 small').textContent=traVersion;
  const bridge={root:document.querySelector('header'),map:()=>leaf,initMap:()=>initMap(),onRefresh:fn=>$('live').addEventListener('click',fn)};
- if(traVersion==='3.0beta32'){
+ if(traVersion==='3.0beta33'){
   document.body.classList.add('railway-beta2');
   let notifyPage,traSelection=null,traDetail=false,passing=false;
   const passButton=document.createElement('button');
@@ -196330,6 +196330,6 @@ if(['3.0beta1','3.0beta32'].includes(traVersion)){
    },
   });
  }
- import(traVersion==='3.0beta32'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
+ import(traVersion==='3.0beta33'?'/tra-beta/ui-beta2.mjs':'/tra-beta/ui.mjs').then(m=>m.install(bridge)).catch(e=>console.error('TRA beta',e));
 }
 </script></body></html>
