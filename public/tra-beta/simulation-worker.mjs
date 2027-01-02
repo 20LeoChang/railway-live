@@ -2,6 +2,7 @@ import {Network} from './routing.mjs';
 import {Ensemble,DT} from './particle.mjs';
 import {runningRecord} from './running.mjs';
 import {Reporting,overdue} from './overdue.mjs';
+import {follow} from './follow.mjs';
 const reporting=new Reporting();
 let net=null,schedules=new Map(),active=new Map(),feed=null,visible=true,cursor=0,pump=null,correction=0;
 const prepared=new WeakMap();
@@ -25,7 +26,8 @@ function reconcile(){
    const path=route();
    if(!path.visits.some(v=>v.index===r.current.index&&v.id===r.current.id))continue;
    const engine=new Ensemble(path,r.current.section,r.current,r.delay,r.type,now);
-   a={engine,section:r.current.section,type:r.type,r,schedule,revision,correction:++correction};active.set(key,a);
+   const drawn=a?.section===r.current.section&&a.revision===revision?a.drawn:undefined;
+   a={engine,section:r.current.section,type:r.type,r,schedule,revision,drawn,correction:++correction};active.set(key,a);
   }else{if(a.engine.assimilate(r.current,r.delay,now))a.correction=++correction;a.r=r;}
   const history=live.get(key)?.history;if(history)reporting.learn(key,route(),history);
   // Without live records there is nothing to wait for: the train runs to the timetable.
@@ -53,7 +55,7 @@ function publish(){
  const now=Date.now()/1000,positions=[],pendingKeys=[];let invalid=0;
  for(const [key,a] of active){
   if(now-a.engine.t>3){pendingKeys.push(key);continue;}
-  const p=a.engine.result(now);if(!p||!p.ll){invalid++;
+  let p=a.engine.result(now);if(!p||!p.ll){invalid++;
    if(!a.recovered&&!a.engine.w.some(Boolean)){
     a.engine=new Ensemble(a.engine.route,a.section,a.r.current,a.r.delay,a.type,now);
     a.recovered=true;
@@ -61,6 +63,8 @@ function publish(){
     a.correction=++correction;
    }
    continue;}
+  const vmax=a.engine.model[a.engine.selected]?.vmax;
+  ({drawn:a.drawn,result:p}=follow(a.drawn,a.engine.p,p,now,vmax&&vmax/3.6));
   const r=a.r;
   positions.push({...p,key,correction:a.correction,no:r.no,day:r.day,type:r.type,delay:r.delay,sourceAt:r.sourceAt,lastSeen:r.lastSeen,anchor:r.current.scheduled?null:r.current,estimated:r.estimated,delayKnown:r.delayKnown??true,origin:a.schedule.stops[0].id,dest:a.schedule.stops.at(-1).id,name:a.schedule.name,direction:a.schedule.direction});
  }
