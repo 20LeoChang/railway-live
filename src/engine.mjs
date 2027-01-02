@@ -161,6 +161,8 @@ function guardOrigins(list,raw,sourceAt){
   const same=old&&old.destId===t.destId&&old.direction===t.direction&&old.route.ids[0]===origin&&
     (!consistKey(old.consist)||!consistKey(t.consist)||consistKey(old.consist)===consistKey(t.consist));
   if(same&&old.x>=run){originWait.delete(k);continue;}
+  // Counted down beyond the next station: it has left, whether or not the departure was seen.
+  if(t.x>=run){t._holdOrigin=false;originWait.delete(k);continue;}
   if(t.corner?.from&&t.corner.from!==origin){originWait.delete(k);continue;}
   if(!t.corner?.estimated&&t.corner?.from===origin&&t.corner.to===next){
    t._holdOrigin=false;originWait.delete(k);

@@ -572,3 +572,20 @@ console.log('PASS cloud cache/auth/timetable + minute cron mock, previous metro 
  assert.equal(easeSpeed(100, 0, 60), 0);
  console.log('PASS shown speed changes at most 5 km/h a second');
 }
+
+{
+ const {overdue} = await import('../public/tra-beta/overdue.mjs');
+ const {withLateness} = await import('../public/tra-beta/lateness.mjs');
+ const route = {schedule: {day: '2027-01-02'}, visits: [
+  {index: 0, id: 'a', section: 0, stop: true, arr: 0, dep: 0, x: 0},
+  {index: 1, id: 'b', section: 0, stop: true, arr: 600, dep: 660, x: 10000},
+  {index: 2, id: 'c', section: 0, stop: true, arr: 1200, dep: 1200, x: 20000}]};
+ const record = {index: 0, time: Date.parse('2027-01-02T00:00:00+08:00')}, reports = {has: () => true};
+ assert.equal(overdue(route, record, reports).next.id, 'b');
+ assert.equal(overdue(route, {...record, index: 1}, reports), null, 'no wait before the terminus');
+ const schedule = {day: '2027-01-02', stops: route.visits};
+ const now = Date.parse('2027-01-02T02:00:00+08:00') / 1000;
+ assert.equal(withLateness(schedule, {next: 'c', delay: 3}, now).delay, 3, 'lateness is not grown at the terminus');
+ assert.ok(withLateness(schedule, {next: 'b', delay: 3}, now).delay > 3);
+ console.log('PASS a train is not held before its terminus and its delay does not keep growing there');
+}

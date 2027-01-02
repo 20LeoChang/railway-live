@@ -22,3 +22,14 @@ for(const [no,cn,origin,next,dest,full,upstream] of [
  assert.equal(go(upstream).route.ids[0],full);
 }
 console.log('PASS short-turn trains waiting at their origin are not drawn as full-route trains');
+
+// Seen waiting at 淡水, then counted down at stations beyond 紅樹林: it has left, however it left.
+{
+ const engine=createEngine();
+ const go=(station,count,carAt,time)=>engine.update({getTrackInfo:[{TrainNumber:'121',StationName:station,DestinationName:'廣慈/奉天宮站',CountDown:count,NowDateTime:time}],
+  getCarWeightByInfoEx:[{...car(carAt),TrainNumber:'121',CN1:'031/032',CID:'1',utime:time}]},stamp(time)).tracking.find(t=>t.trainNo==='121');
+ assert.equal(go('紅樹林站','06:00','R28','2027-01-02 21:20:00')._holdOrigin,true);
+ const gone=go('忠義站','01:00','R26','2027-01-02 21:34:19');
+ assert.notEqual(gone._holdOrigin,true);assert.ok(gone.x>0);
+ console.log('PASS a train counted down beyond the next station is no longer held at its origin');
+}
