@@ -12,4 +12,13 @@ for(const cars of [[],[car('R05')]]){
 // Real evidence south of 大安 still uses the 象山 route.
 assert.equal(run([row('信義安和站','00:40')],[]).route.ids[0],'R02');
 assert.equal(run([row('大安森林公園站','05:30')],[car('R03')]).route.ids[0],'R02');
-console.log('PASS trains waiting at 大安 are not drawn running from 象山');
+// 亞東醫院、台電大樓發車的區間車同理；有上游證據的全程車不受影響。
+for(const [no,cn,origin,next,dest,full,upstream] of [
+ ['217','115/116','BL05','府中站','南港展覽館站','BL01','BL03'],
+ ['305','337/338','G08','古亭站','松山站','G01','G04']]){
+ const go=(st)=>createEngine().update({getTrackInfo:[{TrainNumber:no,StationName:next,DestinationName:dest,CountDown:'06:00',NowDateTime:at}],
+  getCarWeightByInfoEx:[{...car(st),TrainNumber:no,CN1:cn}]},now).tracking.find(t=>t.trainNo===no);
+ const t=go(origin);assert.equal(t.route.ids[0],origin);assert.equal(t._holdOrigin,true);
+ assert.equal(go(upstream).route.ids[0],full);
+}
+console.log('PASS short-turn trains waiting at their origin are not drawn as full-route trains');
